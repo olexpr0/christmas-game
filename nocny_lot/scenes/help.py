@@ -20,12 +20,12 @@ KEYBOARD = (
 )
 MOUSE = (
     ("Ruch myszy", "celownik prezentów i śnieżek idzie za kursorem"),
-    ("Lewy przycisk", "rzut prezentem we wskazany punkt"),
+    ("Lewy przycisk", "rzut prezentem w komin najbliżej kursora"),
     ("Prawy przycisk", "śnieżka we wskazanym kierunku"),
 )
 TIPS = (
     "Złote światło nad kominem: ten dom czeka. Pozostałe już śpią.",
-    "Pierścień robi się złoty, gdy prezent trafi do komina. Trafienie w środek daje bonus.",
+    "Złote klamry wokół komina: rzut na pewno trafi. Strzałka pokazuje najbliższy czekający dom.",
     "Seria trafień bez pudła podnosi mnożnik punktów aż do ×5.",
     "Czerwone worki uzupełniają prezenty, piernikowe serca naprawiają sanie.",
 )

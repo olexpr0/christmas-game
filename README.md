@@ -29,8 +29,9 @@ potem wczytuje się z pamięci podręcznej w `%APPDATA%\NocnyLot\audio_cache`.
 ## Rozgrywka
 
 - **6 nocy** z własnymi paletami, zagrożeniami i rosnącą trudnością, plus tryb **Bez końca**.
-- **Precyzja**: pierścień celownika pokazuje, gdzie spadnie prezent. Złoty pierścień oznacza trafienie w komin,
-  a trafienie w środek daje bonus „Idealnie!”.
+- **Namierzanie**: celownik sam łapie pobliski czekający komin (złote klamry), a prezent leci prosto do niego.
+  Wciśnięcie chwilę za wcześnie czeka na namierzenie, mysz łapie komin kliknięciem w jego okolicę,
+  strzałka wskazuje najbliższy dom. Celny rzut bez poprawek daje bonus „Idealnie!”.
 - **Seria**: trafienia bez pudła podnoszą mnożnik punktów aż do ×5.
 - **Warsztat elfów**: gwiazdki z lotu kupują ulepszenia (serca, worek, renifery, naprowadzanie, magnes, śnieżki).
 - **Ocena**: 1–3 gwiazdki za noc. Zapis gry trafia do `%APPDATA%\NocnyLot\save.json`.
