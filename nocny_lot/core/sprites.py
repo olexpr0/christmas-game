@@ -13,6 +13,7 @@ Lista flag mieszania: https://pyga.me/docs/ref/special_flags_list.html
 from __future__ import annotations
 
 import bisect
+from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -24,6 +25,8 @@ from nocny_lot.core.easing import clamp
 MIN_PPM = 0.6
 MAX_PPM = 160.0
 PREWARM_PPM = 9.0  # do tej skali kubełki są liczone z góry przy ładowaniu nocy
+MAX_CACHED_PIXELS = 350_000     # większe skale (obiekt tuż przy kamerze) rysujemy z wycinka, bez cache
+CACHE_PIXEL_BUDGET = 90_000_000   # ok. 360 MB: powyżej usuwamy najdawniej używane skale (LRU)
 
 
 def _build_buckets() -> list[float]:
@@ -64,7 +67,8 @@ def fog_amount(distance: float) -> float:
 class SpriteBank:
     def __init__(self) -> None:
         self._base: dict[str, BaseSprite] = {}
-        self._cache: dict[tuple[str, int], pygame.Surface] = {}
+        self._cache: OrderedDict[tuple[str, int], pygame.Surface] = OrderedDict()
+        self._cache_pixels = 0
         self.fog_color: tuple[int, int, int] = (60, 70, 130)
 
     def __contains__(self, key: str) -> bool:
@@ -81,7 +85,7 @@ class SpriteBank:
         self._base[key] = BaseSprite(surface, ppm, anchor, emissive)
         # Usuwamy stare wpisy tej samej nazwy (np. po zmianie palety nocy).
         for cache_key in [k for k in self._cache if k[0] == key]:
-            del self._cache[cache_key]
+            self._evict(cache_key)
 
     def base(self, key: str) -> BaseSprite:
         return self._base[key]
@@ -89,11 +93,25 @@ class SpriteBank:
     def set_fog(self, color: tuple[int, int, int]) -> None:
         if color != self.fog_color:
             self.fog_color = color
-            self._cache.clear()
+            self._clear_cache()
 
     def clear(self) -> None:
         self._base.clear()
+        self._clear_cache()
+
+    def _clear_cache(self) -> None:
         self._cache.clear()
+        self._cache_pixels = 0
+
+    def _store(self, cache_key: tuple[str, int], surf: pygame.Surface) -> None:
+        self._cache[cache_key] = surf
+        self._cache_pixels += surf.get_width() * surf.get_height()
+        while self._cache_pixels > CACHE_PIXEL_BUDGET and len(self._cache) > 1:
+            self._evict(next(iter(self._cache)))
+
+    def _evict(self, cache_key: tuple[str, int]) -> None:
+        surf = self._cache.pop(cache_key)
+        self._cache_pixels -= surf.get_width() * surf.get_height()
 
     def keys(self) -> list[str]:
         return list(self._base)
@@ -106,7 +124,7 @@ class SpriteBank:
             for bucket in range(last + 1):
                 cache_key = (key, bucket)
                 if cache_key not in self._cache:
-                    self._cache[cache_key] = self._render(base, bucket)
+                    self._store(cache_key, self._render(base, bucket))
 
     def get(self, key: str, ppm: float) -> pygame.Surface:
         bucket = _bucket(ppm)
@@ -114,7 +132,9 @@ class SpriteBank:
         surf = self._cache.get(cache_key)
         if surf is None:
             surf = self._render(self._base[key], bucket)
-            self._cache[cache_key] = surf
+            self._store(cache_key, surf)
+        else:
+            self._cache.move_to_end(cache_key)
         return surf
 
     def _render(self, base: BaseSprite, bucket: int) -> pygame.Surface:
@@ -137,8 +157,37 @@ class SpriteBank:
     def draw(self, target: pygame.Surface, key: str, sx: float, sy: float, ppm: float) -> pygame.Rect:
         """Rysuje sprite tak, by jego punkt zaczepienia wypadł w (sx, sy)."""
         base = self._base[key]
+        bw, bh = base.surface.get_size()
+        factor = _bucket_ppm(_bucket(ppm)) / base.ppm
+        if bw * bh * factor * factor > MAX_CACHED_PIXELS:
+            return self._draw_cropped(target, base, sx, sy, ppm)
         surf = self.get(key, ppm)
         w, h = surf.get_size()
         pos = (int(sx - w * base.anchor[0]), int(sy - h * base.anchor[1]))
         flags = pygame.BLEND_RGB_ADD if base.emissive else 0
         return target.blit(surf, pos, special_flags=flags)
+
+    @staticmethod
+    def _draw_cropped(target: pygame.Surface, base: BaseSprite, sx: float, sy: float, ppm: float) -> pygame.Rect:
+        """Ogromna skala (obiekt mija kamerę): skalujemy tylko fragment widoczny na ekranie.
+
+        Bez tego drapacz chmur tuż przy kamerze wymagałby obrazu ~2000x12000 px.
+        Surface.subsurface: https://pyga.me/docs/ref/surface.html#pygame.Surface.subsurface
+        """
+        factor = ppm / base.ppm
+        bw, bh = base.surface.get_size()
+        full = pygame.Rect(0, 0, round(bw * factor), round(bh * factor))
+        full.topleft = (int(sx - full.w * base.anchor[0]), int(sy - full.h * base.anchor[1]))
+        visible = full.clip(target.get_clip())
+        if visible.w <= 0 or visible.h <= 0:
+            return visible
+        src = pygame.Rect(
+            int((visible.x - full.x) / factor), int((visible.y - full.y) / factor),
+            max(1, int(visible.w / factor) + 2), max(1, int(visible.h / factor) + 2),
+        ).clip(base.surface.get_rect())
+        if src.w <= 0 or src.h <= 0:
+            return visible
+        part = pygame.transform.scale(base.surface.subsurface(src), (round(src.w * factor), round(src.h * factor)))
+        pos = (full.x + round(src.x * factor), full.y + round(src.y * factor))
+        flags = pygame.BLEND_RGB_ADD if base.emissive else 0
+        return target.blit(part, pos, special_flags=flags)
