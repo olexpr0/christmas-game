@@ -101,6 +101,23 @@ def test_assisted_throw_delivers(art):
     assert not house.waiting
 
 
+def test_locked_throws_never_miss(art):
+    """Gracz, który rzuca tylko przy złotych klamrach (nawet "klepiąc" Spację), nie pudłuje."""
+    from nocny_lot.world.nights import NIGHTS
+    from nocny_lot.world.world import Controls, World
+
+    world = World(art, NIGHTS[1], stats_for({}), seed=9)
+    world.player.hearts = 99
+    for i in range(60 * 25):
+        p, aim = world.player, world.aim
+        ax = 0.0
+        if aim is not None and aim.hint is not None:
+            ax = max(-1.0, min(1.0, (aim.hint.chimney_x - p.x) * 0.25 - p.vx * 0.08))
+        world.update(1 / 60, Controls(ax=ax, throw=bool(aim and aim.target and i % 3 == 0)))
+    assert world.session.deliveries >= 8
+    assert world.session.misses == 0
+
+
 def test_world_smoke_all_nights(art):
     from nocny_lot.world.nights import ENDLESS, NIGHTS
     from nocny_lot.world.world import Controls, World
