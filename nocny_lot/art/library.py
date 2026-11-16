@@ -19,6 +19,7 @@ from nocny_lot.core.sprites import SpriteBank
 HOUSE_VARIANTS = 10
 TREE_VARIANTS = 6
 TOWER_VARIANTS = 4
+SMOKE_VARIANTS = 3
 SLEIGH_FRAMES = 4
 SLEIGH_MAX_BANK = 24
 SLEIGH_BANK_STEP = 3
@@ -71,6 +72,7 @@ class ArtLibrary:
         self.bank = SpriteBank()
         self.glows = GlowCache()
         self.sleigh = SleighSprites()
+        self.vignette = build_vignette()
         self._build_static()
         self.current: PaletteArt | None = None
         self._palette_cache: dict[str, PaletteArt] = {}
@@ -97,6 +99,8 @@ class ArtLibrary:
             b.add(f"krampus_{f}", surf, 34.0, (0.5, 1.0))
             flash = pygame.mask.from_surface(surf).to_surface(setcolor=(255, 255, 255, 255), unsetcolor=(0, 0, 0, 0))
             b.add(f"krampus_{f}_flash", flash.convert_alpha(), 34.0, (0.5, 1.0))
+        for i in range(SMOKE_VARIANTS):
+            b.add(f"smoke_{i}", items.paint_smoke(i), 22.0, (0.5, 1.0))
         rng = random.Random(42)
         for i in range(3):
             b.add(f"cloud_{i}", items.paint_storm_cloud(rng), 14.0, (0.5, 0.5))
@@ -149,6 +153,22 @@ class ArtLibrary:
                 infos.append(TowerInfo(prop.width, prop.height, prop.glow is not None))
             art.towers[kind] = infos
         return art
+
+
+def build_vignette() -> pygame.Surface:
+    """Winieta: delikatne przyciemnienie rogów, które skupia wzrok na środku kadru."""
+    import numpy as np
+
+    from nocny_lot.config import INK, SCREEN_H, SCREEN_W
+
+    lw, lh = SCREEN_W // 8, SCREEN_H // 8
+    ys, xs = np.mgrid[0:lh, 0:lw].astype(np.float64)
+    d = np.sqrt(((xs - lw / 2) / (lw / 2)) ** 2 + ((ys - lh / 2) / (lh / 2)) ** 2)
+    alpha = (np.clip((d - 0.62) / 0.75, 0.0, 1.0) ** 1.5 * 160).astype(np.uint8)
+    small = pygame.Surface((lw, lh), pygame.SRCALPHA)
+    small.fill((*INK, 0))
+    pygame.surfarray.pixels_alpha(small)[:] = alpha.T
+    return pygame.transform.smoothscale(small, (SCREEN_W, SCREEN_H)).convert_alpha()
 
 
 def base_ppm(name: str) -> float:

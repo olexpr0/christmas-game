@@ -25,7 +25,7 @@ def paint_star(spin: float) -> tuple[pygame.Surface, pygame.Surface]:
     ppm = 64.0
     size = 1.6
     base = Painter(size, size, ppm, bg=(255, 200, 80, 0))
-    glow = Painter(size * 2.2, size * 2.2, ppm, emissive=True)
+    glow = Painter(size * 1.6, size * 1.6, ppm, emissive=True)
     squash = max(0.12, abs(math.cos(spin * math.pi)))
     c = size / 2
 
@@ -37,10 +37,10 @@ def paint_star(spin: float) -> tuple[pygame.Surface, pygame.Surface]:
     base.poly((214, 140, 30), outer)
     base.poly((255, 206, 84), inner)
     base.poly((255, 240, 180), squeeze([(c, c - 0.5), (c + 0.1, c), (c, c + 0.1), (c - 0.12, c - 0.05)], c))
-    gc = size * 1.1
-    glow.circle((60, 42, 14), gc, gc, 0.8)
-    glow.poly((255, 190, 70), squeeze(star_points(gc, gc + 0.04, 0.7, 0.3), gc))
-    return base.finish(), glow.finish(bloom=1.0)
+    gc = size * 0.8
+    glow.circle((34, 24, 8), gc, gc, 0.62)
+    glow.poly((150, 104, 34), squeeze(star_points(gc, gc + 0.04, 0.66, 0.28), gc))
+    return base.finish(), glow.finish(bloom=0.5)
 
 
 def paint_gift(color_index: int) -> list[pygame.Surface]:
@@ -139,6 +139,33 @@ def paint_storm_cloud(rng: random.Random) -> pygame.Surface:
     for x, y, r in puffs[:5]:
         p.circle((104, 110, 146), x - r * 0.2, y - r * 0.35, r * 0.45)
     return p.finish()
+
+
+def paint_smoke(seed: int) -> pygame.Surface:
+    """Smużka dymu z komina: kilka miękkich kłębów (gaussy) wzdłuż falującej linii.
+
+    Gęstość liczymy w numpy i wpisujemy jako kanał alfa (surfarray.pixels_alpha):
+    https://pyga.me/docs/ref/surfarray.html#pygame.surfarray.pixels_alpha
+    """
+    import numpy as np
+
+    ppm = 22.0
+    w_m, h_m = 3.0, 7.0
+    w, h = int(w_m * ppm), int(h_m * ppm)
+    rng = np.random.default_rng(seed)
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float64)
+    density = np.zeros((h, w))
+    for i in range(9):
+        t = i / 8  # 0 = u wylotu (dół), 1 = góra
+        cy = h * (1 - t) - 4
+        cx = w / 2 + np.sin(t * 3.1 + seed) * w * 0.18 * t + rng.uniform(-2, 2)
+        r = (0.25 + 0.55 * t) * ppm
+        density += np.exp(-((xs - cx) ** 2 + (ys - cy) ** 2) / (2 * r * r)) * (1 - t) ** 0.8
+    alpha = np.clip(density * 120, 0, 150).astype(np.uint8)
+    surf = pygame.Surface((w, h), pygame.SRCALPHA)
+    surf.fill((196, 204, 230, 0))
+    pygame.surfarray.pixels_alpha(surf)[:] = alpha.T
+    return surf.convert_alpha()
 
 
 def paint_bolt(rng: random.Random) -> pygame.Surface:

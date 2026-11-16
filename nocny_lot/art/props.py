@@ -123,6 +123,15 @@ def paint_house(spec: HouseSpec, side: int, palette: NightPalette, ppm: float = 
             base.rect(snow, wx - 0.15, wy + win_h + 0.05, win_w + 0.3, 0.16)  # śnieg na parapecie
             for gx, gy in ((0, 0), (1, 0), (0, 1), (1, 1)):
                 glow.rect(palette.window_warm, wx + gx * (win_w / 2 + 0.03), wy + gy * (win_h / 2 + 0.03), win_w / 2 - 0.03, win_h / 2 - 0.03)
+            if (c + r * 2 + spec.cols) % 3 == 0:
+                # Choinka w oknie: czarny kształt w warstwie światła to ciemna sylwetka na tle blasku.
+                tx, ty = cx, wy + win_h
+                glow.poly((0, 0, 0), [(tx - 0.32, ty - 0.08), (tx, ty - 0.92), (tx + 0.32, ty - 0.08)])
+                for k, col in enumerate(LIGHT_COLORS[:3]):
+                    glow.circle(col, tx - 0.15 + k * 0.15, ty - 0.3 - (k % 2) * 0.22, 0.05)
+            if r == 0:
+                # Ciepła plama światła z okna na śniegu przed domem.
+                glow.ellipse(shade(palette.window_warm, 0.2), cx - 1.0, Y(0) - 0.35, 2.0, 0.7)
     if spec.attic:
         ay = Y(wall_h + roof_h * 0.38)
         base.circle(frame, mid, ay, 0.5)
@@ -137,6 +146,7 @@ def paint_house(spec: HouseSpec, side: int, palette: NightPalette, ppm: float = 
         base.circle((44, 26, 32), door_x, Y(1.35), 0.17)
         base.circle((226, 52, 76), door_x, Y(1.08), 0.09)
     glow.circle((140, 80, 30), door_x, Y(0.1), 0.6)
+    glow.ellipse(shade(palette.window_warm, 0.24), door_x - 1.3, Y(0) - 0.3, 2.6, 0.8)
 
     # 7. Zaspy przy ścianie.
     for i in range(9):

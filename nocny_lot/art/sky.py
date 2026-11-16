@@ -51,8 +51,77 @@ class SkyRenderer:
         self.aurora_layers = self._build_aurora(rng) if palette.aurora else []
         self.far_layer = self._build_mountains(rng, palette.mountains[0], 0.55, 92)
         self.near_layer = self._build_skyline(rng) if palette.skyline else self._build_mountains(rng, palette.mountains[1], 0.85, 58)
+        self.milky_way = self._build_milky_way(rng)
+        self.mist = self._build_mist()
+        self.far_lights = None if palette.skyline else self._build_far_lights(rng)
+        self._meteor_rng = random.Random(seed * 31 + 7)
+        self._next_meteor = 3.0
+        self._meteor: tuple[float, float, float, float, float] | None = None  # (start_t, x, y, dx, dy)
 
     # --- budowa warstw ----------------------------------------------------------
+    def _build_milky_way(self, rng: random.Random) -> pygame.Surface:
+        """Droga Mleczna: ukośny pas miękkiego szumu z gęstszymi gwiazdami (warstwa addytywna)."""
+        width, height = SCREEN_W * 2, HORIZON_Y
+        lw, lh = width // 8, height // 8
+        nrng = np.random.default_rng(rng.randrange(1 << 30))
+        ys, xs = np.mgrid[0:lh, 0:lw].astype(np.float64)
+        # Odległość od osi pasa biegnącej ukośnie przez niebo.
+        axis_y = lh * 0.15 + (xs / lw) * lh * 0.7
+        band = np.exp(-(((ys - axis_y) / (lh * 0.22)) ** 2))
+        noise = nrng.random((lh, lw))
+        noise = (noise + np.roll(noise, 1, 0) + np.roll(noise, 1, 1) + np.roll(noise, -1, 1)) / 4
+        k = np.clip(band * (0.35 + 0.65 * noise), 0, 1) * 0.2
+        color = mix(self.palette.sky_mid, (190, 200, 255), 0.6)
+        rgb = np.stack([(k * c).astype(np.uint8) for c in color], axis=-1)
+        small = pygame.surfarray.make_surface(rgb.transpose(1, 0, 2))
+        surf = pygame.transform.smoothscale(small, (width, height)).convert()
+        for _ in range(int(self.palette.star_density * 2.5)):  # gęsty pył gwiazd w pasie
+            x = rng.uniform(0, width)
+            y = height * 0.15 + (x / width) * height * 0.7 + rng.gauss(0, height * 0.08)
+            if 0 <= y < height:
+                c = rng.randint(70, 150)
+                surf.set_at((int(x), int(y)), (c, c, min(255, c + 30)))
+        return surf
+
+    def _build_mist(self) -> pygame.Surface:
+        """Mgła przy horyzoncie: miękko łączy góry z ziemią i dodaje głębi."""
+        height = 90
+        ys = np.linspace(-1.0, 1.0, height)
+        k = np.exp(-(ys * 2.2) ** 2) * 0.32
+        color = mix(self.palette.fog, (255, 255, 255), 0.25)
+        column = np.stack([(k * c).astype(np.uint8) for c in color], axis=-1)[None, :, :]
+        strip = pygame.surfarray.make_surface(column)
+        return pygame.transform.scale(strip, (SCREEN_W, height)).convert()
+
+    def _build_far_lights(self, rng: random.Random) -> pygame.Surface:
+        """Odległe wioski u stóp gór: drobne ciepłe światełka w skupiskach."""
+        width, height = SCREEN_W * 2, 16
+        surf = pygame.Surface((width, height))
+        warm = self.palette.lamp
+        for _ in range(26):
+            cx = rng.uniform(0, width)
+            for _ in range(rng.randint(3, 12)):
+                x, y = int(cx + rng.gauss(0, 14)) % width, int(min(height - 1, abs(rng.gauss(0, 4))))
+                surf.set_at((x, height - 1 - y), shade(warm, rng.uniform(0.35, 0.8)))
+        return surf.convert()
+
+    def _draw_meteor(self, target: pygame.Surface, t: float, oy: float) -> None:
+        """Spadająca gwiazda co kilka sekund: krótka smuga przez górną część nieba."""
+        rng = self._meteor_rng
+        if self._meteor is None and t >= self._next_meteor:
+            self._meteor = (t, rng.uniform(200, SCREEN_W - 100), rng.uniform(20, 110), rng.choice((-1, 1)) * rng.uniform(380, 520), rng.uniform(140, 220))
+        if self._meteor is None:
+            return
+        start, x0, y0, dx, dy = self._meteor
+        k = (t - start) / 0.75
+        if k >= 1.0 or k < 0:
+            self._meteor = None
+            self._next_meteor = t + rng.uniform(4.0, 9.0)
+            return
+        for i in range(8):
+            kk = max(0.0, k - i * 0.025)
+            fade = (1 - i / 8) * math.sin(k * math.pi)
+            self.glows.draw(target, (220, 230, 255), x0 + dx * kk, y0 + dy * kk + oy, 4 - i * 0.35, fade)
     def _build_moon(self) -> None:
         p = self.palette
         r = 40 if p.key == "krampus" else 32
@@ -126,6 +195,11 @@ class SkyRenderer:
         oy = camera.offset_y
         target.blit(self.gradient, (0, oy))
         cam_shift = camera.x * 3.0
+        mw_x = -((cam_shift * 0.2) % self.milky_way.get_width())
+        target.blit(self.milky_way, (mw_x, oy), special_flags=pygame.BLEND_RGB_ADD)
+        if mw_x + self.milky_way.get_width() < SCREEN_W:
+            target.blit(self.milky_way, (mw_x + self.milky_way.get_width(), oy), special_flags=pygame.BLEND_RGB_ADD)
+        self._draw_meteor(target, t, oy)
         # Gwiazdy (migotanie przez wybór jasności)
         batch = []
         for x, y, phase, speed, size in self.stars:
@@ -148,6 +222,9 @@ class SkyRenderer:
         # Góry / panorama miasta z paralaksą
         self._draw_layer(target, self.far_layer, cam_shift * 0.5, oy)
         self._draw_layer(target, self.near_layer, cam_shift * 1.0, oy)
+        if self.far_lights is not None:
+            self._draw_layer(target, self.far_lights, cam_shift * 1.0, oy, pygame.BLEND_RGB_ADD)
+        target.blit(self.mist, (0, HORIZON_Y - self.mist.get_height() // 2 + oy), special_flags=pygame.BLEND_RGB_ADD)
 
     def draw_first_star(self, target: pygame.Surface, x: float, y: float, t: float, scale: float = 1.0) -> None:
         pulse = 0.85 + 0.15 * math.sin(t * 1.7)
@@ -156,13 +233,13 @@ class SkyRenderer:
         target.blit(glare, (x - glare.get_width() // 2, y - glare.get_height() // 2), special_flags=pygame.BLEND_RGB_ADD)
 
     @staticmethod
-    def _draw_layer(target: pygame.Surface, layer: pygame.Surface, shift: float, oy: float) -> None:
+    def _draw_layer(target: pygame.Surface, layer: pygame.Surface, shift: float, oy: float, flags: int = 0) -> None:
         w = layer.get_width()
         x = -(shift % w)
         y = HORIZON_Y - layer.get_height() + 4 + oy
-        target.blit(layer, (x, y))
+        target.blit(layer, (x, y), special_flags=flags)
         if x + w < SCREEN_W:
-            target.blit(layer, (x + w, y))
+            target.blit(layer, (x + w, y), special_flags=flags)
 
 
 class GroundRenderer:
