@@ -16,8 +16,8 @@ from nocny_lot.world.world import Controls, Event, World
 
 TUTORIAL = (
     (1.5, "Steruj saniami klawiszami W A S D albo strzałkami"),
-    (6.5, "Złote światło nad kominem oznacza dom, który czeka na prezent"),
-    (12.0, "Spacja albo lewy przycisk myszy rzuca prezent. Ustaw pierścień celownika na kominie"),
+    (6.5, "Złote światło nad kominem oznacza dom, który czeka. Strzałka wskazuje najbliższy"),
+    (12.0, "Gdy komin złapią złote klamry, Spacja albo lewy przycisk myszy rzuca prezent prosto do niego"),
     (19.0, "Shift: przyspieszenie reniferów. Pasek odnawia się sam"),
     (25.0, "F albo prawy przycisk myszy: śnieżka na drony, wrony i Krampusa"),
 )

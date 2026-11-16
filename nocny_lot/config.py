@@ -41,8 +41,8 @@ PLAYER_Y_MIN, PLAYER_Y_MAX = 14.0, 34.0
 GRAVITY = 26.0
 THROW_UP = 3.0
 THROW_FORWARD = 22.0
-CHIMNEY_RADIUS = 1.25
-PERFECT_RADIUS = 0.7
+CHIMNEY_RADIUS = 1.6       # fizyczny promień wylotu komina przy sprawdzaniu trafienia [m]
+PERFECT_RADIUS = 1.0       # błąd celowania, poniżej którego rzut jest "Idealnie!" [m]
 REFERENCE_CHIMNEY_Y = 10.5
 SNOWBALL_SPEED = 75.0
 

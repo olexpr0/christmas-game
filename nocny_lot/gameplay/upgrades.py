@@ -22,7 +22,7 @@ UPGRADES: tuple[Upgrade, ...] = (
     Upgrade("reindeer", "Wytrwałe renifery", "Przyspieszenie trwa dłużej i szybciej się odnawia.", (20, 45, 80, 130)),
     Upgrade("runners", "Dębowe płozy", "Jedno serce więcej na każdą noc.", (30, 60, 100, 160)),
     Upgrade("sack", "Pojemny worek", "Pięć prezentów więcej na start.", (15, 35, 65, 105)),
-    Upgrade("aim", "Oko gwiazdki", "Prezenty same lekko skręcają do komina.", (25, 50, 85, 135)),
+    Upgrade("aim", "Oko gwiazdki", "Celownik łapie kominy z większej odległości.", (25, 50, 85, 135)),
     Upgrade("magnet", "Gwiezdny magnes", "Gwiazdki przylatują do sań z daleka.", (18, 40, 70, 110)),
     Upgrade("snow", "Śnieżny zapas", "Więcej śnieżek i szybsze lepienie.", (22, 48, 82, 125)),
 )
@@ -36,7 +36,7 @@ class SleighStats:
     stamina_max: float = 2.4
     stamina_regen: float = 0.45
     capacity: int = 18
-    assist_radius: float = 0.6
+    assist_radius: float = 2.4
     magnet_radius: float = 2.6
     snow_charges: int = 3
     snow_regen: float = 0.55   # ładunki na sekundę
@@ -52,7 +52,7 @@ def stats_for(levels: dict[str, int]) -> SleighStats:
         stamina_max=2.4 + 0.75 * lv("reindeer"),
         stamina_regen=0.45 + 0.12 * lv("reindeer"),
         capacity=18 + 5 * lv("sack"),
-        assist_radius=0.6 + 0.55 * lv("aim"),
+        assist_radius=2.4 + 0.7 * lv("aim"),
         magnet_radius=2.6 + 2.6 * lv("magnet"),
         snow_charges=3 + lv("snow") // 2 + (1 if lv("snow") >= 4 else 0),
         snow_regen=0.55 + 0.16 * lv("snow"),

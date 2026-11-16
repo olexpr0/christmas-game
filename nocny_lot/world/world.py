@@ -11,7 +11,9 @@ from nocny_lot.art.characters import LANTERN_OFFSET, SLEIGH_ANCHOR
 from nocny_lot.art.library import ArtLibrary
 from nocny_lot.art.palette import PALETTES
 from nocny_lot.config import (
+    CENTER_X,
     CHIMNEY_RADIUS,
+    HORIZON_Y,
     DRAW_DISTANCE,
     NEAR_PLANE,
     PERFECT_RADIUS,
@@ -22,6 +24,7 @@ from nocny_lot.config import (
     STAR_GOLD,
 )
 from nocny_lot.core.camera import Camera
+from nocny_lot.core.easing import lerp_color as mix_color
 from nocny_lot.core.particles import ParticleSystem
 from nocny_lot.gameplay import throwing
 from nocny_lot.gameplay.session import BOSS_DOWN_POINTS, BOSS_HIT_POINTS, CROW_POINTS, DRONE_POINTS, Session
@@ -49,6 +52,9 @@ from nocny_lot.world.weather import Snowfall
 
 PLAYER_RADIUS = 1.3
 BOSS_SPAWN_Z = 260.0
+THROW_BUFFER = 0.3       # ile sekund wciśnięty rzut czeka na namierzenie komina
+LOCK_DEPTH_WEIGHT = 0.5  # błąd w głąb liczy się o połowę słabiej niż w bok
+MOUSE_LOCK_PX = 72       # promień namierzania kursorem myszy [px]
 SACK_GIFTS = 6
 GOLD_SPARKS = ((255, 201, 74), (255, 236, 170), (255, 150, 60))
 TRAIL_COLORS = ((255, 214, 120), (255, 190, 90))
@@ -80,8 +86,21 @@ class AimPreview:
     x: float
     z: float
     plane_y: float
-    assist: bool
+    assist: bool                       # True: komin namierzony, prezent na pewno trafi
     path: list[tuple[float, float, float]]
+    target: House | None = None
+    hint: House | None = None          # najbliższy czekający dom (podpowiedź kierunku)
+
+
+@dataclass(slots=True)
+class Shockwave:
+    """Złoty pierścień rozchodzący się od komina po doręczeniu."""
+
+    x: float
+    y: float
+    z: float
+    t: float = 0.0
+    life: float = 0.7
 
 
 class World:
@@ -121,6 +140,9 @@ class World:
         }
         self.krampus: Krampus | None = None
         self.boss_defeated = False
+        self.throw_buffer = 0.0
+        self.shockwaves: list[Shockwave] = []
+        self._ghosts: dict[int, pygame.Surface] = {}  # półprzezroczyste klatki sań (cache)
         self.events: list[Event] = []
         self.t = 0.0
         self.wind = 0.0
@@ -174,8 +196,7 @@ class World:
             self.krampus = Krampus(p.z, random.Random(self.rng.random()))
             self.add(self.krampus)
 
-        if controls.throw and p.can_throw():
-            self._throw(controls.aim_screen)
+        self._handle_throw(dt, controls)
         if controls.snowball and p.can_snowball():
             self._throw_snowball(controls.aim_screen)
 
@@ -186,6 +207,9 @@ class World:
         self._collide()
         self._emit_trail()
         self.particles.update(dt)
+        for wave in self.shockwaves:
+            wave.t += dt
+        self.shockwaves = [w for w in self.shockwaves if w.t < w.life]
         cam_vx = (self.camera.x - prev_cam[0]) / dt if dt > 0 else 0.0
         cam_vy = (self.camera.y - prev_cam[1]) / dt if dt > 0 else 0.0
         self.snow.update(dt, p.speed, cam_vx, cam_vy, self.wind)
@@ -251,31 +275,101 @@ class World:
             return throwing.velocity_to(origin, p.x, p.z + 200, REFERENCE_CHIMNEY_Y, p.speed)
         return throwing.keyboard_velocity(p.vx, p.speed)
 
-    def _assist_candidate(self, origin, vel) -> tuple[House | None, float]:
-        best, best_err = None, math.inf
-        pz = self.player.z
+    def _in_throw_range(self, origin: tuple[float, float, float], vy: float, house: House) -> bool:
+        """Czy komin da się trafić fizycznie wiarygodnym rzutem (bez "teleportu" prezentu)."""
+        t = throwing.fall_time(origin[1], house.chimney_top, vy)
+        if t <= 0:
+            return False
+        vz = (house.z - origin[2]) / t
+        speed = self.player.speed
+        return speed + throwing.MIN_FORWARD <= vz <= speed + throwing.MAX_FORWARD + 12 and abs(house.chimney_x - origin[0]) / t < 26
+
+    def _lock_target(self, aim_screen: tuple[float, float] | None, origin, vel) -> tuple[House | None, float]:
+        """Namierzanie komina. Zwraca dom i "surowy" błąd celowania w metrach (do oceny Idealnie!).
+
+        Klawiatura: komin w promieniu przechwytu od przewidywanego miejsca lądowania; błąd w głąb
+        liczymy słabiej, bo trafienie w moment rzutu jest trudniejsze niż ustawienie sań w bok.
+        Mysz: komin najbliżej kursora na ekranie.
+        """
+        p = self.player
+        capture = CHIMNEY_RADIUS + p.stats.assist_radius
+        claimed = {g.target for g in self.gifts if g.alive and g.target is not None}
+        best, best_score, best_raw = None, math.inf, math.inf
         for h in self.houses:
-            if not h.waiting or not pz + 4 < h.z < pz + 110:
+            if not h.waiting or h in claimed or not p.z + 6 < h.z < p.z + 130 or not self._in_throw_range(origin, vel[1], h):
                 continue
-            lx, lz, _ = throwing.predict(origin, vel, h.chimney_top)
-            err = math.hypot(lx - h.chimney_x, lz - h.z)
-            if err < best_err:
-                best, best_err = h, err
-        return best, best_err
+            if aim_screen is not None:
+                proj = self.camera.project(h.chimney_x, h.chimney_top, h.z)
+                if proj is None:
+                    continue
+                dist_px = math.hypot(proj[0] - aim_screen[0], proj[1] - aim_screen[1])
+                if dist_px < max(MOUSE_LOCK_PX, capture * proj[2]) and dist_px < best_score:
+                    best, best_score, best_raw = h, dist_px, dist_px / proj[2]
+            else:
+                lx, lz, _ = throwing.predict(origin, vel, h.chimney_top)
+                dx, dz = lx - h.chimney_x, lz - h.z
+                score = math.hypot(dx, dz * LOCK_DEPTH_WEIGHT)
+                if score < capture and score < best_score:
+                    best, best_score, best_raw = h, score, math.hypot(dx, dz)
+        return best, best_raw
+
+    def _sticky_target(self, origin, vel) -> tuple[House | None, float]:
+        """Komin namierzony w poprzedniej klatce: jeśli celownik go pokazał, rzut ma trafić,
+        nawet gdy sanie właśnie lekko wyjechały poza promień przechwytu."""
+        target = self.aim.target if self.aim is not None else None
+        if target is None or not target.waiting or not self._in_throw_range(origin, vel[1], target):
+            return None, math.inf
+        if any(g.alive and g.target is target for g in self.gifts):
+            return None, math.inf
+        lx, lz, _ = throwing.predict(origin, vel, target.chimney_top)
+        return target, math.hypot(lx - target.chimney_x, lz - target.z)
+
+    @staticmethod
+    def _steer(origin, vel, house: House) -> tuple[float, float, float]:
+        t = throwing.fall_time(origin[1], house.chimney_top, vel[1])
+        return (house.chimney_x - origin[0]) / t, vel[1], (house.z - origin[2]) / t
+
+    def _hint_target(self, exclude: House | None) -> House | None:
+        """Najbliższy czekający dom przed saniami: podpowiedź, dokąd skręcić."""
+        p = self.player
+        best, best_score = None, math.inf
+        claimed = {g.target for g in self.gifts if g.alive}
+        for h in self.houses:
+            if h is exclude or h in claimed or not h.waiting or not p.z + 28 < h.z < p.z + 140:
+                continue
+            score = (h.z - p.z) + abs(h.chimney_x - p.x) * 1.4
+            if score < best_score:
+                best, best_score = h, score
+        return best
+
+    def _handle_throw(self, dt: float, controls: Controls) -> None:
+        """Bufor rzutu: wciśnięcie chwilę za wcześnie czeka na namierzenie komina.
+
+        Wciśnięcia w trakcie odnowienia rzutu nie są kolejkowane, inaczej szybkie
+        "klepanie" Spacji wyrzucałoby prezenty w próżnię.
+        """
+        if controls.throw and self.player.throw_cd <= 0:
+            self.throw_buffer = THROW_BUFFER
+        if self.throw_buffer <= 0:
+            return
+        self.throw_buffer -= dt
+        locked = self.aim is not None and self.aim.target is not None
+        if self.player.can_throw() and (locked or self.throw_buffer <= 0):
+            self.throw_buffer = 0.0
+            self._throw(controls.aim_screen)
 
     def _throw(self, aim_screen: tuple[float, float] | None) -> None:
         p = self.player
         origin = self._throw_origin()
         vel = self._initial_velocity(aim_screen)
-        house, err = self._assist_candidate(origin, vel)
-        if house is not None and CHIMNEY_RADIUS * 0.8 < err < CHIMNEY_RADIUS + p.stats.assist_radius:
-            # Delikatne naprowadzenie: tor korygujemy tak, by prezent wpadł w komin.
-            t = throwing.fall_time(origin[1], house.chimney_top, vel[1])
-            if t > 0:
-                vel = ((house.chimney_x - origin[0]) / t, vel[1], (house.z - origin[2]) / t)
+        house, raw = self._lock_target(aim_screen, origin, vel)
+        if house is None:
+            house, raw = self._sticky_target(origin, vel)
+        if house is not None:
+            vel = self._steer(origin, vel, house)
         p.gifts -= 1
         p.throw_cd = THROW_COOLDOWN
-        self.add(Gift(origin, vel, self.rng.randrange(4), err if house is not None else math.inf))
+        self.add(Gift(origin, vel, self.rng.randrange(4), raw, house))
         self.emit("throw", *origin)
 
     def _aim_preview(self, aim_screen: tuple[float, float] | None) -> AimPreview | None:
@@ -284,20 +378,24 @@ class World:
             return None
         origin = self._throw_origin()
         vel = self._initial_velocity(aim_screen)
-        house, err = self._assist_candidate(origin, vel)
-        assist = house is not None and err < CHIMNEY_RADIUS + p.stats.assist_radius
-        plane = house.chimney_top if assist and house else REFERENCE_CHIMNEY_Y
+        house, _raw = self._lock_target(aim_screen, origin, vel)
+        if house is not None:
+            vel = self._steer(origin, vel, house)
+            plane = house.chimney_top
+        else:
+            plane = REFERENCE_CHIMNEY_Y
         x, z, t = throwing.predict(origin, vel, plane)
-        if assist and house:
-            x, z = house.chimney_x, house.z
-        return AimPreview(x, z, plane, assist, throwing.trajectory(origin, vel, t, 7))
+        return AimPreview(x, z, plane, house is not None, throwing.trajectory(origin, vel, t, 9), house, self._hint_target(house))
 
     def _update_gifts(self, dt: float) -> None:
         session = self.session
         for g in self.gifts:
             if not g.alive:
                 continue
-            for h in self.houses:
+            # Prezent z namierzonym kominem leci "magicznym" torem: sprawdzamy tylko jego cel,
+            # więc nie zahaczy o dach sąsiedniego domu w tym samym rzędzie.
+            candidates = (g.target,) if g.target is not None else self.houses
+            for h in candidates:
                 if abs(h.z - g.z) > 4.5 or abs(h.chimney_x - g.x) > 3.5:
                     continue
                 top = h.chimney_top
@@ -315,6 +413,7 @@ class World:
                             points = session.deliver(perfect)
                             self.emit("delivered", h.chimney_x, top, h.z, points, perfect)
                             self.particles.burst(h.chimney_x, top + 0.6, h.z, 34 if perfect else 22, 9.0, GOLD_SPARKS, 0.35, 1.0, -4.0)
+                            self.shockwaves.append(Shockwave(h.chimney_x, top, h.z, life=0.9 if perfect else 0.7))
                         else:
                             session.miss()
                             self.emit("miss", g.x, g.y, g.z)
@@ -516,7 +615,9 @@ class World:
             self._draw_sleigh(target)
         self.particles.draw(target, cam)
         self._draw_aim(target)
+        self._draw_speed_lines(target)
         self.snow.draw(target, cam)
+        target.blit(self.lib.vignette, (0, 0))
         if self.flash > 0:
             k = int(min(1.0, self.flash) * 90)
             target.fill((k, k, int(k * 1.15)), special_flags=pygame.BLEND_RGB_ADD)
@@ -540,33 +641,111 @@ class World:
             return dx * cos_a + dy * sin_a, -dx * sin_a + dy * cos_a
 
         ox, oy = rotate(0.0, (0.5 - SLEIGH_ANCHOR[1]) * bh)
-        target.blit(surf, (sx + ox - surf.get_width() / 2, sy + oy - surf.get_height() / 2))
+        # Magiczna poświata pod płozami (przy przyspieszeniu chłodniejsza i mocniejsza).
+        aura = (110, 210, 255) if p.boosting else (255, 190, 110)
+        self.lib.glows.draw(target, aura, sx, sy + 34, 110, 0.42 if p.boosting else 0.26)
+        pos = (sx + ox - surf.get_width() / 2, sy + oy - surf.get_height() / 2)
+        if self._aim_behind_sleigh(pygame.Rect(pos, surf.get_size()).inflate(-60, -50)):
+            surf = self._ghost(surf)  # półprzezroczyste sanie nie zasłaniają celu
+        target.blit(surf, pos)
         lx, ly = rotate(LANTERN_OFFSET[0] * SLEIGH_PPM, LANTERN_OFFSET[1] * SLEIGH_PPM)
         flicker = 0.8 + 0.2 * math.sin(self.t * 13.0) * math.sin(self.t * 7.0)
         self.lib.glows.draw(target, (255, 190, 100), sx + lx, sy + ly, 26, flicker)
 
+    def _aim_behind_sleigh(self, rect: pygame.Rect) -> bool:
+        aim = self.aim
+        if aim is None or self.demo:
+            return False
+        proj = self.camera.project(aim.x, aim.plane_y, aim.z)
+        return proj is not None and rect.collidepoint(proj[0], proj[1])
+
+    def _ghost(self, surf: pygame.Surface) -> pygame.Surface:
+        ghost = self._ghosts.get(id(surf))
+        if ghost is None:
+            ghost = surf.copy()
+            ghost.set_alpha(140)
+            self._ghosts[id(surf)] = ghost
+        return ghost
+
+    def _draw_speed_lines(self, target: pygame.Surface) -> None:
+        """Smugi prędkości rozchodzące się od punktu zbiegu, gdy renifery przyspieszają."""
+        p = self.player
+        k = (p.speed / max(1.0, self.base_speed) - 1.08) / 0.4
+        if k <= 0 or self.demo:
+            return
+        k = min(1.0, k)
+        rng = random.Random(int(self.t * 24))  # nowy układ smug co kilka klatek: wrażenie pędu
+        cx, cy = CENTER_X + self.camera.offset_x, HORIZON_Y + self.camera.offset_y
+        color = mix_color(self.art.palette.fog, (235, 245, 255), 0.3 + 0.25 * k)
+        for _ in range(int(8 + 10 * k)):
+            a = rng.uniform(0, math.tau)
+            r0 = rng.uniform(320, 560)
+            r1 = r0 + rng.uniform(50, 140) * k
+            pygame.draw.aaline(target, color, (cx + math.cos(a) * r0, cy + math.sin(a) * r0 * 0.75), (cx + math.cos(a) * r1, cy + math.sin(a) * r1 * 0.75))
+
+    def _draw_shockwaves(self, target: pygame.Surface) -> None:
+        for wave in self.shockwaves:
+            proj = self.camera.project(wave.x, wave.y + 0.4, wave.z)
+            if proj is None:
+                continue
+            sx, sy, ppm = proj
+            k = wave.t / wave.life
+            r = (1.2 + 5.5 * (1 - (1 - k) ** 3)) * ppm
+            width = max(1, int((1 - k) * ppm * 0.5))
+            color = (int(255 * (1 - k * 0.5)), int(206 * (1 - k * 0.6)), int(90 * (1 - k)))
+            pygame.draw.ellipse(target, color, (sx - r, sy - r * 0.34, r * 2, r * 0.68), width)
+            self.lib.glows.draw(target, (255, 200, 110), sx, sy - (k * 3.0) * ppm, max(4.0, ppm * 1.6 * (1 - k)), 1 - k)
+
     def _draw_aim(self, target: pygame.Surface) -> None:
+        self._draw_shockwaves(target)
         aim = self.aim
         if aim is None or self.demo:
             return
         cam = self.camera
         glows = self.lib.glows
+        pulse = 0.5 + 0.5 * math.sin(self.t * 8.0)
         color = STAR_GOLD if aim.assist else SNOW
+        # Tor lotu: kropki gęstnieją i jaśnieją ku miejscu lądowania.
         for i, (x, y, z) in enumerate(aim.path[1:-1]):
             proj = cam.project(x, y, z)
             if proj:
-                glows.draw(target, color, proj[0], proj[1], max(2.0, proj[2] * 0.22), 0.35 + i * 0.07)
+                glows.draw(target, color, proj[0], proj[1], max(2.5, proj[2] * 0.26), 0.3 + i * 0.08)
+        if aim.target is None and aim.hint is not None:
+            self._draw_hint(target, aim.hint, pulse)
         proj = cam.project(aim.x, aim.plane_y, aim.z)
         if proj is None:
             return
         sx, sy, ppm = proj
-        r = max(10.0, CHIMNEY_RADIUS * ppm * (1.15 if aim.assist else 1.0))
         squash = 0.36
-        pulse = 0.5 + 0.5 * math.sin(self.t * 8.0)
-        glows.draw(target, (255, 180, 70) if aim.assist else (110, 120, 170), sx, sy, r * 1.3, 0.45 + 0.25 * pulse)
-        pygame.draw.ellipse(target, color, (sx - r, sy - r * squash, r * 2, r * 2 * squash), 3 if aim.assist else 2)
-        inner = r * 0.45
-        pygame.draw.ellipse(target, color, (sx - inner, sy - inner * squash, inner * 2, inner * 2 * squash), 1)
+        if aim.target is not None:
+            # Namierzony komin: złote klamry kręcą się wokół wylotu.
+            r = max(24.0, (CHIMNEY_RADIUS + 1.2) * ppm)
+            glows.draw(target, (255, 180, 70), sx, sy, r * 1.5, 0.6 + 0.3 * pulse)
+            for i in range(4):
+                a0 = self.t * 2.2 + i * math.pi / 2
+                pts = [(sx + math.cos(a0 + j * 0.16) * r, sy + math.sin(a0 + j * 0.16) * r * squash) for j in range(6)]
+                pygame.draw.lines(target, STAR_GOLD, False, pts, 4)
+            # Strzałka "tu wpadnie" nad namierzonym kominem.
+            ay = sy - r * squash - 10 - pulse * 4
+            pygame.draw.polygon(target, STAR_GOLD, [(sx - 9, ay - 10), (sx + 9, ay - 10), (sx, ay)])
+            inner = r * 0.38
+            pygame.draw.ellipse(target, (255, 240, 200), (sx - inner, sy - inner * squash, inner * 2, inner * 2 * squash), 2)
+        else:
+            r = max(12.0, CHIMNEY_RADIUS * ppm)
+            glows.draw(target, (110, 120, 170), sx, sy, r * 1.2, 0.35 + 0.2 * pulse)
+            pygame.draw.ellipse(target, color, (sx - r, sy - r * squash, r * 2, r * 2 * squash), 2)
+            pygame.draw.circle(target, color, (sx, sy), 2)
+
+    def _draw_hint(self, target: pygame.Surface, house: House, pulse: float) -> None:
+        """Złota strzałka nad najbliższym czekającym domem: tam warto skręcić."""
+        proj = self.camera.project(house.chimney_x, house.chimney_top + 4.5 + pulse * 0.8, house.z)
+        if proj is None:
+            return
+        sx, sy, ppm = proj
+        size = max(9.0, min(18.0, ppm * 0.9))
+        self.lib.glows.draw(target, (255, 170, 60), sx, sy, size * 2.2, 0.5)
+        pygame.draw.polygon(target, STAR_GOLD, [(sx - size, sy - size * 0.6), (sx + size, sy - size * 0.6), (sx, sy + size * 0.7)])
+        pygame.draw.polygon(target, (255, 244, 210), [(sx - size * 0.45, sy - size * 0.35), (sx + size * 0.45, sy - size * 0.35), (sx, sy + size * 0.2)])
 
 
 def _depth_key(e: Entity) -> float:

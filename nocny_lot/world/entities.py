@@ -138,9 +138,14 @@ class House(Entity):
                 ring_col = mix(STAR_GOLD, ctx.fog, fog * 0.6)
                 pygame.draw.ellipse(target, ring_col, (cx - r, cy - r * 0.32, r * 2, r * 0.64), max(1, int(ppm * 0.14)))
             ctx.glows.draw(target, (255, 170, 60), cx, cy, max(3.0, ppm * 1.4), brightness)
-        elif self.delivered_t > 0:
-            k = self.delivered_t / 2.5
-            ctx.glows.draw(target, (255, 210, 120), cx, cy - ppm * (1.0 - k) * 3, max(3.0, ppm * 2.2 * k), k)
+        else:
+            if self.delivered_t > 0:
+                k = self.delivered_t / 2.5
+                ctx.glows.draw(target, (255, 210, 120), cx, cy - ppm * (1.0 - k) * 3, max(3.0, ppm * 2.2 * k), k)
+            if 25 < dist < 170:
+                # Dym z kominów domów, które już śpią: kołysze się na wietrze.
+                sway = math.sin(ctx.t * 0.9 + self.phase) * 0.25 * ppm
+                ctx.bank.draw(target, f"smoke_{int(self.phase * 7) % 3}", cx + sway, cy - ppm * 0.1, ppm)
 
 
 class Tree(Entity):
@@ -352,12 +357,13 @@ class Pickup(Entity):
 # --- Pociski ------------------------------------------------------------------
 
 class Gift(Entity):
-    __slots__ = ("vx", "vy", "vz", "color", "spin", "raw_error", "prev_y", "age")
+    __slots__ = ("vx", "vy", "vz", "color", "spin", "raw_error", "prev_y", "age", "target")
 
-    def __init__(self, pos, vel, color: int, raw_error: float) -> None:
+    def __init__(self, pos, vel, color: int, raw_error: float, target: House | None = None) -> None:
         super().__init__(*pos)
         self.vx, self.vy, self.vz = vel
         self.color = color
+        self.target = target  # komin "zarezerwowany" dla tego prezentu
         self.spin = random.random() * GIFT_TUMBLE_FRAMES
         self.raw_error = raw_error
         self.prev_y = self.y
