@@ -1,4 +1,8 @@
-"""Świat jednej nocy: aktualizacja obiektów, kolizje i doręczanie prezentów. Rysowanie: world/render.py."""
+"""Świat jednej nocy: aktualizacja obiektów, kolizje i doręczanie prezentów. Rysowanie: world/render.py.
+
+Wykrywanie kolizji sfer i prostopadłościanów: https://developer.mozilla.org/en-US/docs/Games/Techniques/3D_collision_detection
+math.hypot: https://docs.python.org/3/library/math.html#math.hypot
+"""
 from __future__ import annotations
 
 import math

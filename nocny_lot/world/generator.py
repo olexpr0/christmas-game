@@ -2,6 +2,8 @@
 
 Trudność rośnie z postępem nocy. Generator pilnuje, żeby zawsze istniał przelot
 (najwyżej dwie wieże na odcinek, z odstępem) i żeby zagrożenia nie pojawiały się na starcie.
+Generowanie proceduralne: https://en.wikipedia.org/wiki/Procedural_generation
+random.Random (powtarzalne ziarno): https://docs.python.org/3/library/random.html#random.Random
 """
 from __future__ import annotations
 

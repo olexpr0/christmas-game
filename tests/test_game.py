@@ -1,4 +1,8 @@
-"""Testy logiki gry (bez okna: SDL w trybie dummy). Uruchom: py -m pytest -q"""
+"""Testy logiki gry (bez okna: SDL w trybie dummy). Uruchom: py -m pytest -q
+
+pytest: https://docs.pytest.org/en/stable/
+SDL_VIDEODRIVER=dummy (okno bez ekranu): https://wiki.libsdl.org/SDL2/FAQUsingSDL
+"""
 from __future__ import annotations
 
 import math

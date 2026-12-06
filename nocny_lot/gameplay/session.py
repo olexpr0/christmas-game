@@ -1,4 +1,7 @@
-"""Stan jednej nocy: wynik, combo, statystyki i ocena w gwiazdkach."""
+"""Stan jednej nocy: wynik, combo, statystyki i ocena w gwiazdkach.
+
+dataclasses: https://docs.python.org/3/library/dataclasses.html
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass

@@ -1,4 +1,9 @@
-"""Komponenty UI: szklane panele, menu z gwiazdką-kursorem, paski postępu, ikony i klawisze."""
+"""Komponenty UI: szklane panele, menu z gwiazdką-kursorem, paski postępu, ikony i klawisze.
+
+pygame.draw.rect (border_radius): https://pyga.me/docs/ref/draw.html#pygame.draw.rect
+pygame.draw.polygon: https://pyga.me/docs/ref/draw.html#pygame.draw.polygon
+pygame.Rect: https://pyga.me/docs/ref/rect.html
+"""
 from __future__ import annotations
 
 import math

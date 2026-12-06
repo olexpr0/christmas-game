@@ -1,4 +1,8 @@
-"""Scena lotu: łączy świat, sterowanie, HUD, dźwięk, samouczek, pauzę i zakończenie nocy."""
+"""Scena lotu: łączy świat, sterowanie, HUD, dźwięk, samouczek, pauzę i zakończenie nocy.
+
+Kolejka zdarzeń: https://pyga.me/docs/ref/event.html
+Surface.fill i blit: https://pyga.me/docs/ref/surface.html
+"""
 from __future__ import annotations
 
 import random

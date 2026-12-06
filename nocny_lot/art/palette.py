@@ -1,4 +1,7 @@
-"""Palety kolorów nocy. Każda noc ma własne niebo, mgłę i charakter świateł."""
+"""Palety kolorów nocy. Każda noc ma własne niebo, mgłę i charakter świateł.
+
+dataclasses (frozen): https://docs.python.org/3/library/dataclasses.html
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass

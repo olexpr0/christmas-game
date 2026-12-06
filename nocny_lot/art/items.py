@@ -1,4 +1,9 @@
-"""Przedmioty i efekty: gwiazdki, prezenty, piernikowe serca, worki, węgiel, chmury, pioruny."""
+"""Przedmioty i efekty: gwiazdki, prezenty, piernikowe serca, worki, węgiel, chmury, pioruny.
+
+transform.rotozoom: https://pyga.me/docs/ref/transform.html#pygame.transform.rotozoom
+surfarray.pixels_alpha: https://pyga.me/docs/ref/surfarray.html#pygame.surfarray.pixels_alpha
+numpy.mgrid: https://numpy.org/doc/stable/reference/generated/numpy.mgrid.html
+"""
 from __future__ import annotations
 
 import math

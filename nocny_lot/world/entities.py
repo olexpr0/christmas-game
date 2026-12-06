@@ -1,6 +1,8 @@
 """Obiekty świata. Każdy zna swoją pozycję w metrach i umie się narysować przez kamerę.
 
 Logika kolizji i zdarzeń jest w World. Tutaj są tylko stan, ruch i rysowanie.
+pygame.draw.ellipse: https://pyga.me/docs/ref/draw.html#pygame.draw.ellipse
+Flagi mieszania (BLEND_RGB_ADD): https://pyga.me/docs/ref/special_flags_list.html
 """
 from __future__ import annotations
 

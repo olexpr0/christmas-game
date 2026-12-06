@@ -1,6 +1,8 @@
 """HUD lotu: cztery narożniki informacji, combo u góry i wyskakujące punkty przy kominach.
 
 Środek ekranu zostaje pusty dla celownika i kominów (zasada czytelności z docs/DESIGN.md).
+pygame.draw: https://pyga.me/docs/ref/draw.html
+transform.smoothscale: https://pyga.me/docs/ref/transform.html#pygame.transform.smoothscale
 """
 from __future__ import annotations
 

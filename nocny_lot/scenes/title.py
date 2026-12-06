@@ -1,4 +1,7 @@
-"""Ekran tytułowy: prawdziwy lot w tle (silnik w trybie demo) i menu prowadzone gwiazdką."""
+"""Ekran tytułowy: prawdziwy lot w tle (silnik w trybie demo) i menu prowadzone gwiazdką.
+
+transform.smoothscale: https://pyga.me/docs/ref/transform.html#pygame.transform.smoothscale
+"""
 from __future__ import annotations
 
 import pygame

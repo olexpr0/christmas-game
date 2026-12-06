@@ -1,4 +1,7 @@
-"""Ulepszenia z warsztatu elfów i statystyki sań, które z nich wynikają."""
+"""Ulepszenia z warsztatu elfów i statystyki sań, które z nich wynikają.
+
+dataclasses (slots, frozen): https://docs.python.org/3/library/dataclasses.html
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass

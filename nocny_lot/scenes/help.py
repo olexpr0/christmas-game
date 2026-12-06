@@ -1,4 +1,7 @@
-"""Sterowanie: klawiatura (pełna obsługa) i mysz (celowanie i rzuty)."""
+"""Sterowanie: klawiatura (pełna obsługa) i mysz (celowanie i rzuty).
+
+pygame.Surface.blit: https://pyga.me/docs/ref/surface.html#pygame.Surface.blit
+"""
 from __future__ import annotations
 
 from collections.abc import Callable

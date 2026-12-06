@@ -1,4 +1,8 @@
-"""Ustawienia: głośność, pełny ekran, wstrząsy ekranu, licznik FPS i widok kamery."""
+"""Ustawienia: głośność, pełny ekran, wstrząsy ekranu, licznik FPS i widok kamery.
+
+pygame.draw.rect i circle: https://pyga.me/docs/ref/draw.html
+pygame.Rect.collidepoint: https://pyga.me/docs/ref/rect.html#pygame.Rect.collidepoint
+"""
 from __future__ import annotations
 
 from collections.abc import Callable

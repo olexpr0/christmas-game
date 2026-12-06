@@ -1,4 +1,8 @@
-"""Warsztat elfów: ulepszenia sań kupowane za zebrane gwiazdki."""
+"""Warsztat elfów: ulepszenia sań kupowane za zebrane gwiazdki.
+
+pygame.Rect: https://pyga.me/docs/ref/rect.html
+Flagi mieszania (BLEND_RGB_ADD): https://pyga.me/docs/ref/special_flags_list.html
+"""
 from __future__ import annotations
 
 import math

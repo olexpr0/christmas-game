@@ -2,6 +2,10 @@
 
 Sprite'y niezależne od nocy (postacie, przedmioty) powstają raz.
 Sprite'y zależne od palety (domy, drzewa, wieże, niebo) są przebudowywane przy zmianie nocy.
+transform.smoothscale i rotozoom: https://pyga.me/docs/ref/transform.html
+mask.from_surface: https://pyga.me/docs/ref/mask.html#pygame.mask.from_surface
+surfarray.pixels_alpha: https://pyga.me/docs/ref/surfarray.html#pygame.surfarray.pixels_alpha
+Flagi mieszania (BLEND_RGB_MULT): https://pyga.me/docs/ref/special_flags_list.html
 """
 from __future__ import annotations
 

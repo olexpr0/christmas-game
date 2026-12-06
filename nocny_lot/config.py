@@ -1,4 +1,8 @@
-"""Globalne stałe gry: ekran, kamera pseudo-3D, fizyka i tokeny designu."""
+"""Globalne stałe gry: ekran, kamera pseudo-3D, fizyka i tokeny designu.
+
+Zmienna %APPDATA%: https://learn.microsoft.com/en-us/windows/deployment/usmt/usmt-recognized-environment-variables
+pathlib: https://docs.python.org/3/library/pathlib.html
+"""
 from __future__ import annotations
 
 import os
