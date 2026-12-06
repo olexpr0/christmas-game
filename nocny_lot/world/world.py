@@ -282,7 +282,15 @@ class World:
             return False
         vz = (house.z - origin[2]) / t
         speed = self.player.speed
-        return speed + throwing.MIN_FORWARD <= vz <= speed + throwing.MAX_FORWARD + 12 and abs(house.chimney_x - origin[0]) / t < 26
+        if not (speed + throwing.MIN_FORWARD <= vz <= speed + throwing.MAX_FORWARD + 12 and abs(house.chimney_x - origin[0]) / t < 26):
+            return False
+        return not self._path_blocked(origin, self._steer(origin, (0.0, vy, 0.0), house), t)
+
+    def _path_blocked(self, origin, vel, t_end: float) -> bool:
+        """Czy tor prezentu przechodzi przez wieżę (komina za wieżowcem nie da się namierzyć)."""
+        if not self.towers:
+            return False
+        return any(t.collides(x, y, z, 0.0) for x, y, z in throwing.trajectory(origin, vel, t_end, 24) for t in self.towers)
 
     def _lock_target(self, aim_screen: tuple[float, float] | None, origin, vel) -> tuple[House | None, float]:
         """Namierzanie komina. Zwraca dom i "surowy" błąd celowania w metrach (do oceny Idealnie!).
@@ -424,6 +432,11 @@ class World:
                     self.emit("miss", g.x, g.y, g.z)
                     self.particles.burst(g.x, g.y, g.z, 10, 5.0, ((200, 210, 240),), 0.25, 0.6, -10.0)
                     break
+            if g.alive and any(t.collides(g.x, g.y, g.z, 0.0) for t in self.towers):
+                g.alive = False
+                session.miss()
+                self.emit("miss", g.x, g.y, g.z)
+                self.particles.burst(g.x, g.y, g.z, 12, 5.0, ((210, 220, 250),), 0.3, 0.7, -10.0)
             if g.alive and g.y < 0.3:
                 g.alive = False
                 session.miss()

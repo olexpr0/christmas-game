@@ -169,9 +169,10 @@ class Tower(Entity):
         self.glow_key = f"{self.key}_glow" if info.has_glow else None
         self.info = info
 
-    def collides(self, px: float, py: float, pz: float) -> bool:
-        half_depth = min(self.info.width, 6.0) / 2 + 0.8
-        return abs(pz - self.z) < half_depth and abs(px - self.x) < self.info.width / 2 + 1.1 and py < self.info.height + 0.4
+    def collides(self, px: float, py: float, pz: float, margin: float = 1.0) -> bool:
+        """Czy punkt jest w bryle wieży; margin=1 dla sań, 0 dla prezentów."""
+        half_depth = min(self.info.width, 6.0) / 2 + 0.8 * margin
+        return abs(pz - self.z) < half_depth and abs(px - self.x) < self.info.width / 2 + 1.1 * margin and py < self.info.height + 0.4 * margin
 
     def draw(self, target: pygame.Surface, ctx: RenderContext) -> None:
         proj = ctx.camera.project(self.x, 0.0, self.z)

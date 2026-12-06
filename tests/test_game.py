@@ -101,6 +101,28 @@ def test_assisted_throw_delivers(art):
     assert not house.waiting
 
 
+def test_skyscraper_blocks_throw(art):
+    """Komina za wieżowcem nie da się namierzyć, a prezent rozbija się o ścianę."""
+    from nocny_lot.world.entities import House, Tower
+    from nocny_lot.world.nights import NIGHTS
+    from nocny_lot.world.world import Controls, World
+
+    world = World(art, NIGHTS[3], stats_for({}), seed=5)
+    p = world.player
+    info = world.art.houses[0][1]
+    origin = (p.x, p.y - 0.3, p.z + 1.0)
+    x, z, _ = throwing.predict(origin, throwing.keyboard_velocity(p.vx, p.speed), info.chimney_top)
+    house = House(x - info.chimney_dx, z, 0, 1, info, True, 0.0)
+    world.add(house)
+    world.add(Tower((origin[0] + x) / 2, (origin[2] + z) / 2, "skyscraper", 0, world.art.towers["skyscraper"][0]))
+    world.update(1 / 60, Controls(throw=True))
+    assert world.aim is None or world.aim.target is not house
+    for _ in range(180):
+        world.update(1 / 60, Controls())
+    assert world.session.deliveries == 0
+    assert house.waiting
+
+
 def test_locked_throws_never_miss(art):
     """Gracz, który rzuca tylko przy złotych klamrach (nawet "klepiąc" Spację), nie pudłuje."""
     from nocny_lot.world.nights import NIGHTS
