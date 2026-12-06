@@ -23,6 +23,7 @@ potem wczytuje się z pamięci podręcznej w `%APPDATA%\NocnyLot\audio_cache`.
 | Rzut prezentem | Spacja | lewy przycisk (w punkt pod kursorem) |
 | Śnieżka | F | prawy przycisk (w kierunku kursora) |
 | Przyspieszenie | Shift | |
+| Widok z pierwszej osoby / zza sań | V | |
 | Pauza | Esc | |
 | Pełny ekran | F11 | |
 

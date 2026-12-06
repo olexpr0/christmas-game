@@ -128,4 +128,7 @@ def test_world_smoke_all_nights(art):
         for i in range(240):
             world.update(1 / 60, Controls(ax=math.sin(i / 30), throw=i % 25 == 0, snowball=i % 20 == 0))
         world.draw(surface)
+        world.camera.first_person = True
+        world.update(1 / 60, Controls())
+        world.draw(surface)
         assert world.player.z > 100

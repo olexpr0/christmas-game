@@ -624,7 +624,7 @@ class World:
 
     def _draw_sleigh(self, target: pygame.Surface) -> None:
         p = self.player
-        if p.invuln > 0 and int(p.invuln * 12) % 2 == 0:
+        if self.camera.first_person or (p.invuln > 0 and int(p.invuln * 12) % 2 == 0):
             return
         proj = self.camera.project(p.x, p.y, p.z)
         if proj is None:

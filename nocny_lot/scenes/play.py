@@ -55,7 +55,7 @@ class PlayScene(Scene):
             title = "Bez końca" if self.night.endless else f"Noc {self.night.index + 1}: {self.night.name}"
             self.app.show_card(title, "Przygotowujemy trasę")
             self.world = World(self.app.art, self.night, self.app.stats, seed=random.randrange(1 << 30))
-            self.world.camera.shake_enabled = self.app.save.settings.screen_shake
+            self._apply_camera_settings()
         self.app.audio.play_music(self.night.music)
 
     def _build_pause_menu(self) -> Menu:
@@ -65,6 +65,13 @@ class PlayScene(Scene):
             MenuItem("Ustawienia", self._settings),
             MenuItem("Wyjdź na mapę", self._leave),
         ], x=SCREEN_W // 2 - 150, y=300, size=30, spacing=50)
+
+    def _apply_camera_settings(self) -> None:
+        cam, st, p = self.world.camera, self.app.save.settings, self.world.player
+        cam.shake_enabled = st.screen_shake
+        if cam.first_person != st.first_person:
+            cam.first_person = st.first_person
+            cam.snap_to(p.x, p.y, p.z)
 
     def _resume(self) -> None:
         self.paused = False
@@ -76,7 +83,7 @@ class PlayScene(Scene):
         from nocny_lot.scenes.settings import SettingsScene
 
         def back() -> Scene:
-            self.world.camera.shake_enabled = self.app.save.settings.screen_shake
+            self._apply_camera_settings()
             return self
 
         self.app.scenes.switch(SettingsScene(self.app, back))
@@ -100,6 +107,13 @@ class PlayScene(Scene):
             self.paused = True
             self.app.audio.play("ui_back")
             return
+
+        if inp.pressed(Action.CAMERA):
+            st = self.app.save.settings
+            st.first_person = not st.first_person
+            self._apply_camera_settings()
+            self.app.save.save()
+            self.app.audio.play("ui_select")
 
         self.t += dt
         world = self.world

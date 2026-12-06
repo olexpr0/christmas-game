@@ -1,4 +1,4 @@
-"""Ustawienia: głośność, pełny ekran, wstrząsy ekranu i licznik FPS."""
+"""Ustawienia: głośność, pełny ekran, wstrząsy ekranu, licznik FPS i widok kamery."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -29,6 +29,7 @@ OPTIONS = (
     Option("Pełny ekran", "toggle", "fullscreen"),
     Option("Wstrząsy ekranu", "toggle", "screen_shake"),
     Option("Licznik klatek", "toggle", "show_fps"),
+    Option("Widok z pierwszej osoby", "toggle", "first_person"),
 )
 
 

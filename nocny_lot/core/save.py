@@ -22,6 +22,7 @@ class Settings:
     fullscreen: bool = False
     screen_shake: bool = True
     show_fps: bool = False
+    first_person: bool = False
 
 
 @dataclass
