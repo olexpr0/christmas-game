@@ -65,10 +65,9 @@ def test_upgrades_increase_stats():
 
 
 def test_generator_always_leaves_a_gap(art):
+    from nocny_lot.world.generator import MIN_TOWER_GAP, TOWER_Z_WINDOW
     from nocny_lot.world.nights import NIGHTS
     from nocny_lot.world.world import World
-
-    from nocny_lot.world.generator import MIN_TOWER_GAP, TOWER_Z_WINDOW
 
     world = World(art, NIGHTS[3], stats_for({}), seed=11)
     world.generator.fill(world, 3000)
@@ -138,6 +137,19 @@ def test_locked_throws_never_miss(art):
         world.update(1 / 60, Controls(ax=ax, throw=bool(aim and aim.target and i % 3 == 0)))
     assert world.session.deliveries >= 8
     assert world.session.misses == 0
+
+
+def test_sprite_crop_keeps_anchor(art):
+    """Obcięte przezroczyste brzegi nie mogą przesunąć sprite'a na ekranie."""
+    from nocny_lot.core.sprites import SpriteBank
+
+    surf = pygame.Surface((20, 10), pygame.SRCALPHA)
+    surf.fill((255, 0, 0, 255), (5, 2, 5, 8))  # treść tylko w środku, zaczepienie w środku dolnej krawędzi
+    bank = SpriteBank()
+    bank.add("box", surf, ppm=56.0)
+    assert bank.base("box").surface.get_size() == (5, 8)
+    rect = bank.draw(pygame.Surface((200, 200)), "box", 100, 100, 56.0)
+    assert rect == pygame.Rect(95, 92, 5, 8)
 
 
 def test_world_smoke_all_nights(art):
