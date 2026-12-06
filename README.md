@@ -54,12 +54,28 @@ nocny_lot/
   core/           kamera, wejście, sprite'y z cache skal, cząsteczki, czcionki, sceny, zapis
   art/            proceduralna grafika: domy, wieże, postacie, przedmioty, niebo i ziemia
   audio/          syntezator, kompozycje (kolędy z domeny publicznej), zarządca dźwięku
-  world/          definicje nocy, obiekty, generator trasy, pogoda, logika świata
+  world/          definicje nocy, obiekty, generator trasy, pogoda, logika świata, rysowanie sceny
   gameplay/       sanie, balistyka rzutu, wynik i combo, ulepszenia
   ui/             widżety (panele, menu, toast), HUD
   scenes/         tytuł, mapa nocy, lot, wyniki, warsztat, ustawienia, sterowanie
 docs/DESIGN.md    kierunek wizualny i tokeny
+tests/            testy logiki gry (bez okna)
 ```
+
+## Rozwój
+
+```bash
+py -3.14 -m pip install -e ".[dev]"
+py -3.14 -m pytest -q
+py -3.14 -m ruff check .
+```
+
+Zależności i konfiguracja narzędzi są w `pyproject.toml`. Sekretów (kluczy, tokenów) gra nie używa;
+pliki `.env` są w `.gitignore`, żeby przypadkiem nie trafiły do repozytorium.
+
+Wydajność: klatka jest liczona na CPU, więc najdroższe jest skalowanie i blit sprite'ów.
+Skale są zapamiętywane (`core/sprites.py`), puste brzegi sprite'ów obcinane przy wczytaniu,
+a poświaty mają limit pamięci (`core/glow.py`). Licznik FPS włączysz w Ustawieniach.
 
 ## Muzyka
 
