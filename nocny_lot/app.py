@@ -15,19 +15,19 @@ os.environ.setdefault("SDL_RENDER_DRIVER", "direct3d11")
 os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "linear")
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
-import pygame  # noqa: E402
+import pygame
 
-from nocny_lot.art.library import ArtLibrary  # noqa: E402
-from nocny_lot.art.paint import star_points  # noqa: E402
-from nocny_lot.art.palette import VILLAGE  # noqa: E402
-from nocny_lot.audio.manager import AudioManager  # noqa: E402
-from nocny_lot.config import FPS, INK, MAX_DT, MUTED, SCREEN_H, SCREEN_SIZE, SCREEN_W, SNOW, STAR_GOLD, TITLE  # noqa: E402
-from nocny_lot.core.fonts import Typography  # noqa: E402
-from nocny_lot.core.input import Input  # noqa: E402
-from nocny_lot.core.save import SaveData  # noqa: E402
-from nocny_lot.core.scene import SceneManager  # noqa: E402
-from nocny_lot.gameplay.upgrades import SleighStats, stats_for  # noqa: E402
-from nocny_lot.ui.widgets import pill_bar  # noqa: E402
+from nocny_lot.art.library import ArtLibrary
+from nocny_lot.art.paint import star_points
+from nocny_lot.art.palette import VILLAGE
+from nocny_lot.audio.manager import AudioManager
+from nocny_lot.config import FPS, INK, MAX_DT, MUTED, SCREEN_H, SCREEN_SIZE, SCREEN_W, SNOW, STAR_GOLD, TITLE
+from nocny_lot.core.fonts import Typography
+from nocny_lot.core.input import Input
+from nocny_lot.core.save import SaveData
+from nocny_lot.core.scene import SceneManager
+from nocny_lot.gameplay.upgrades import SleighStats, stats_for
+from nocny_lot.ui.widgets import pill_bar
 
 
 class App:

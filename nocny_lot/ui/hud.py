@@ -43,7 +43,7 @@ def _format_km(meters: float) -> str:
 
 
 class Hud:
-    def __init__(self, app: "App") -> None:
+    def __init__(self, app: App) -> None:
         self.app = app
         self.popups: list[Popup] = []
         self.shown_score = 0.0
@@ -91,7 +91,7 @@ class Hud:
         self.damage = 1.0
 
     # --- aktualizacja -----------------------------------------------------------
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         self.t += dt
         self.shown_score = damp(self.shown_score, world.session.score, 9.0, dt)
         if abs(self.shown_score - world.session.score) < 1:
@@ -104,7 +104,7 @@ class Hud:
         self.popups = [p for p in self.popups if p.t < p.life]
 
     # --- rysowanie -------------------------------------------------------------
-    def draw(self, target: pygame.Surface, world: "World") -> None:
+    def draw(self, target: pygame.Surface, world: World) -> None:
         if self.damage > 0:
             self._vignette.set_alpha(int(255 * self.damage))
             target.blit(self._vignette, (0, 0))
@@ -116,7 +116,7 @@ class Hud:
         self._draw_abilities(target, world)
         self._draw_combo(target, world)
 
-    def _draw_popups(self, target: pygame.Surface, world: "World") -> None:
+    def _draw_popups(self, target: pygame.Surface, world: World) -> None:
         fonts = self.app.fonts
         for p in self.popups:
             proj = world.camera.project(p.x, p.y, p.z)
@@ -128,7 +128,7 @@ class Hud:
             scale = 0.7 + 0.3 * ease_out_back(min(1.0, p.t * 5))
             fonts.draw(target, p.text, int(p.size * scale), p.color, (proj[0], proj[1] - 30 - rise), align="center", alpha=alpha)
 
-    def _draw_deliveries(self, target: pygame.Surface, world: "World") -> None:
+    def _draw_deliveries(self, target: pygame.Surface, world: World) -> None:
         fonts = self.app.fonts
         s = world.session
         x, y = MARGIN, MARGIN - 4
@@ -143,7 +143,7 @@ class Hud:
         pill_bar(target, (x + 42, y + 40, 150, 6), s.deliveries / max(1, s.target), FIR_GREEN if reached else STAR_GOLD)
         fonts.draw(target, "prezentów doręczonych", 14, MUTED, (x + 42, y + 50), role="body")
 
-    def _draw_progress(self, target: pygame.Surface, world: "World") -> None:
+    def _draw_progress(self, target: pygame.Surface, world: World) -> None:
         fonts = self.app.fonts
         cx = SCREEN_W // 2
         k = world.krampus
@@ -163,7 +163,7 @@ class Hud:
         left = max(0.0, world.night.length - world.player.z)
         fonts.draw(target, f"do świtu {_format_km(left)}", 15, MUTED, (cx, y + 12), role="body", align="center")
 
-    def _draw_score(self, target: pygame.Surface, world: "World") -> None:
+    def _draw_score(self, target: pygame.Surface, world: World) -> None:
         fonts = self.app.fonts
         x = SCREEN_W - MARGIN
         fonts.draw(target, _format_score(int(self.shown_score)), 38, SNOW, (x, MARGIN - 8), align="right")
@@ -171,7 +171,7 @@ class Hud:
         rect = fonts.draw(target, str(world.session.stars), 22, STAR_GOLD, (x, MARGIN + 38), align="right")
         star_shape(target, rect.left - 16, rect.centery, 9 * scale, STAR_GOLD)
 
-    def _draw_hearts_and_bag(self, target: pygame.Surface, world: "World") -> None:
+    def _draw_hearts_and_bag(self, target: pygame.Surface, world: World) -> None:
         p = world.player
         y = SCREEN_H - MARGIN - 34
         for i in range(p.stats.max_hearts):
@@ -183,7 +183,7 @@ class Hud:
         color = CUTOUT_RED if low and int(self.t * 3) % 2 == 0 else SNOW
         self.app.fonts.draw(target, f"× {p.gifts}", 24, color, (bx + 36, y + 3))
 
-    def _draw_abilities(self, target: pygame.Surface, world: "World") -> None:
+    def _draw_abilities(self, target: pygame.Surface, world: World) -> None:
         p = world.player
         fonts = self.app.fonts
         right = SCREEN_W - MARGIN
@@ -196,7 +196,7 @@ class Hud:
             target.blit(self._icon("snowball", 24, dim=i >= full), (right - 26 - i * 26, y - 54))
         fonts.draw(target, "śnieżki", 14, MUTED, (right - p.stats.snow_charges * 26 - 4, y - 50), role="body", align="right")
 
-    def _draw_combo(self, target: pygame.Surface, world: "World") -> None:
+    def _draw_combo(self, target: pygame.Surface, world: World) -> None:
         s = world.session
         if s.combo < 2:
             return

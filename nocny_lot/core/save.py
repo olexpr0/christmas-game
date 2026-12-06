@@ -39,7 +39,7 @@ class SaveData:
 
     # --- trwałość ------------------------------------------------------------
     @classmethod
-    def load(cls) -> "SaveData":
+    def load(cls) -> SaveData:
         try:
             raw = json.loads(SAVE_FILE.read_text(encoding="utf-8"))
         except (OSError, ValueError):

@@ -18,7 +18,7 @@ FADE_IN = 0.38
 class Scene:
     """Bazowa scena. Każdy ekran gry (menu, lot, sklep) dziedziczy po tej klasie."""
 
-    def __init__(self, app: "App") -> None:
+    def __init__(self, app: App) -> None:
         self.app = app
 
     def enter(self) -> None:

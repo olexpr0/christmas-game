@@ -38,13 +38,13 @@ class WorldGenerator:
             return min(1.0, z / ENDLESS_RAMP)
         return min(1.0, z / self.night.length)
 
-    def fill(self, world: "World", up_to_z: float) -> None:
+    def fill(self, world: World, up_to_z: float) -> None:
         while self.next_z < up_to_z:
             self._chunk(world, self.next_z)
             self.next_z += CHUNK_LEN
 
     # --- odcinek ----------------------------------------------------------------
-    def _chunk(self, world: "World", z0: float) -> None:
+    def _chunk(self, world: World, z0: float) -> None:
         if not self.night.endless and z0 > self.night.length + 120:
             return  # po świcie już nic nie budujemy
         rng, night = self.rng, self.night
@@ -66,7 +66,7 @@ class WorldGenerator:
         self._stars(world, z0, d)
         self._pickups(world, z0)
 
-    def _houses(self, world: "World", z0: float) -> None:
+    def _houses(self, world: World, z0: float) -> None:
         rng, night = self.rng, self.night
         for row in (6.0, 26.0):
             for lane in HOUSE_LANES:
@@ -78,7 +78,7 @@ class WorldGenerator:
                 info = self.art.houses[variant][side]
                 world.add(House(x, z0 + row + rng.uniform(-3, 3), variant, side, info, rng.random() < night.want_ratio, rng.uniform(0, math.tau)))
 
-    def _trees(self, world: "World", z0: float) -> None:
+    def _trees(self, world: World, z0: float) -> None:
         rng = self.rng
         count = int(self.night.tree_density * 6 + rng.random() * 2)
         for _ in range(count):
@@ -86,7 +86,7 @@ class WorldGenerator:
             x = rng.choice((-1, 1)) * rng.uniform(3.0, 40.0)
             world.add(Tree(x, z0 + rng.uniform(0, CHUNK_LEN), variant, self.art.trees[variant][1]))
 
-    def _towers(self, world: "World", z0: float, k: float) -> None:
+    def _towers(self, world: World, z0: float, k: float) -> None:
         rng, night = self.rng, self.night
         kind = night.tower_kind
         if night.endless:
@@ -108,19 +108,25 @@ class WorldGenerator:
                     world.add(Tower(x, z, kind, variant, infos[variant]))
                     break
 
-    def _drones(self, world: "World", z0: float, d: float) -> None:
+    def _drones(self, world: World, z0: float, d: float) -> None:
         rng = self.rng
         count = 1 + int(rng.random() * (1.5 + d * 2))
         y = rng.uniform(PLAYER_Y_MIN + 1, PLAYER_Y_MAX - 2)
         for i in range(count):
-            world.add(Drone(rng.uniform(-22, 22), y + rng.uniform(-3, 3), z0 + 10 + i * 7, rng.uniform(5, 14), rng.uniform(0.6, 1.4) * (0.8 + d), rng.uniform(0, math.tau)))
+            world.add(Drone(
+                rng.uniform(-22, 22), y + rng.uniform(-3, 3), z0 + 10 + i * 7,
+                amp=rng.uniform(5, 14), freq=rng.uniform(0.6, 1.4) * (0.8 + d), phase=rng.uniform(0, math.tau),
+            ))
 
-    def _crows(self, world: "World", z0: float) -> None:
+    def _crows(self, world: World, z0: float) -> None:
         rng = self.rng
         side = rng.choice((-1, 1))
-        world.add(CrowFlock(side * 42.0, rng.uniform(PLAYER_Y_MIN + 1, PLAYER_Y_MAX - 3), z0 + rng.uniform(15, 35), -side * rng.uniform(9, 15), rng.randint(4, 7), random.Random(rng.random())))
+        world.add(CrowFlock(
+            side * 42.0, rng.uniform(PLAYER_Y_MIN + 1, PLAYER_Y_MAX - 3), z0 + rng.uniform(15, 35),
+            vx=-side * rng.uniform(9, 15), count=rng.randint(4, 7), rng=random.Random(rng.random()),
+        ))
 
-    def _stars(self, world: "World", z0: float, d: float) -> None:
+    def _stars(self, world: World, z0: float, d: float) -> None:
         rng = self.rng
         if rng.random() > 0.62:
             return
@@ -132,7 +138,7 @@ class WorldGenerator:
         for i in range(count):
             world.add(Star(x0 + curve * i * i * 0.6, y0 + lift * i, z0 + 8 + i * 4.2, i * 0.4))
 
-    def _pickups(self, world: "World", z0: float) -> None:
+    def _pickups(self, world: World, z0: float) -> None:
         rng = self.rng
         p = world.player
         sack_due = z0 - self.last_sack_z > 360

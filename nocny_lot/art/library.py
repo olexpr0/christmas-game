@@ -62,7 +62,7 @@ class SleighSprites:
         self.base_size = characters.paint_sleigh_frame(0).get_size()
 
     def get(self, frame: int, bank_deg: float) -> pygame.Surface:
-        angle = int(round(bank_deg / SLEIGH_BANK_STEP)) * SLEIGH_BANK_STEP
+        angle = round(bank_deg / SLEIGH_BANK_STEP) * SLEIGH_BANK_STEP
         angle = max(-SLEIGH_MAX_BANK, min(SLEIGH_MAX_BANK, angle))
         return self.frames[(frame % SLEIGH_FRAMES, angle)]
 

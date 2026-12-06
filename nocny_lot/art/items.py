@@ -80,7 +80,7 @@ def paint_heart() -> tuple[pygame.Surface, pygame.Surface]:
     base.poly((150, 82, 44), heart(s / 2, s / 2 + 0.05, 0.72))
     base.poly((182, 108, 60), heart(s / 2, s / 2 + 0.02, 0.6))
     icing = heart(s / 2, s / 2 + 0.02, 0.5)
-    base.polyline((250, 246, 240), icing + [icing[0]], 0.06)
+    base.polyline((250, 246, 240), [*icing, icing[0]], 0.06)
     base.circle((226, 52, 78), s / 2, s / 2 - 0.02, 0.12)
     glow.circle((110, 50, 30), s, s, 0.9)
     return base.finish(), glow.finish(bloom=0.8)
@@ -106,7 +106,8 @@ def paint_coal() -> tuple[pygame.Surface, pygame.Surface]:
     rng = random.Random(7)
     base = Painter(s, s, ppm, bg=(30, 26, 30, 0))
     glow = Painter(s * 1.8, s * 1.8, ppm, emissive=True)
-    pts = [(s / 2 + math.cos(a) * 0.55 * (0.8 + rng.random() * 0.3), s / 2 + math.sin(a) * 0.5 * (0.8 + rng.random() * 0.3)) for a in (i * math.tau / 9 for i in range(9))]
+    angles = [i * math.tau / 9 for i in range(9)]
+    pts = [(s / 2 + math.cos(a) * 0.55 * (0.8 + rng.random() * 0.3), s / 2 + math.sin(a) * 0.5 * (0.8 + rng.random() * 0.3)) for a in angles]
     base.poly((26, 24, 30), pts)
     base.poly((60, 56, 66), [(s / 2 - 0.3, s / 2 - 0.25), (s / 2, s / 2 - 0.45), (s / 2 + 0.1, s / 2 - 0.15)])
     g = s * 0.9

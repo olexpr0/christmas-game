@@ -218,8 +218,10 @@ def paint_tree(rng: random.Random, palette: NightPalette, lights: bool, ppm: flo
             jx = cx - cap_half + cap_half * 2 * j / 6
             jag.append((jx, cap_y + (0.22 if j % 2 else -0.05)))
         jag.append((cx + cap_half, cap_y))
-        base.poly(palette.snow, [(cx, top)] + jag)
-        base.poly(palette.snow_shade, [(cx - half, bottom), (cx - half * 0.6, bottom - 0.25), (cx + half * 0.6, bottom - 0.25), (cx + half, bottom), (cx, bottom + 0.12)])
+        base.poly(palette.snow, [(cx, top), *jag])
+        base.poly(palette.snow_shade, [
+            (cx - half, bottom), (cx - half * 0.6, bottom - 0.25), (cx + half * 0.6, bottom - 0.25), (cx + half, bottom), (cx, bottom + 0.12),
+        ])
         if lights:
             for _ in range(5):
                 ly = rng.uniform(cap_y + 0.2, bottom - 0.25)
