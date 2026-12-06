@@ -1,4 +1,9 @@
-"""Komponenty UI: szklane panele, menu z gwiazdką-kursorem, paski postępu, ikony i klawisze."""
+"""Komponenty UI: szklane panele, menu z gwiazdką-kursorem, paski postępu, ikony i klawisze.
+
+pygame.draw.rect (border_radius): https://pyga.me/docs/ref/draw.html#pygame.draw.rect
+pygame.draw.polygon: https://pyga.me/docs/ref/draw.html#pygame.draw.polygon
+pygame.Rect: https://pyga.me/docs/ref/rect.html
+"""
 from __future__ import annotations
 
 import math
@@ -54,7 +59,7 @@ def star_shape(target: pygame.Surface, x: float, y: float, r: float, color: Colo
         pygame.draw.polygon(target, color, pts, width=max(1, int(r * 0.18)))
 
 
-def keycap(app: "App", target: pygame.Surface, label: str, x: int, y: int, size: int = 18) -> int:
+def keycap(app: App, target: pygame.Surface, label: str, x: int, y: int, size: int = 18) -> int:
     """Rysuje klawisz z etykietą; zwraca szerokość (do układania w rzędzie)."""
     text = app.fonts.render(label, size, SNOW, "display")
     w = max(text.get_width() + 18, size + 18)
@@ -67,7 +72,7 @@ def keycap(app: "App", target: pygame.Surface, label: str, x: int, y: int, size:
 class StarCursor:
     """Pierwsza gwiazdka jako kursor menu: płynnie dolatuje do zaznaczonej pozycji."""
 
-    def __init__(self, app: "App") -> None:
+    def __init__(self, app: App) -> None:
         self.app = app
         self.x = self.y = -100.0
         self.tx = self.ty = -100.0
@@ -102,7 +107,7 @@ class MenuItem:
 class Menu:
     """Pionowe menu wyrównane do lewej. Klawiatura (strzałki/Enter) i mysz (najechanie/klik)."""
 
-    def __init__(self, app: "App", items: list[MenuItem], x: int, y: int, size: int = 34, spacing: int = 54) -> None:
+    def __init__(self, app: App, items: list[MenuItem], x: int, y: int, size: int = 34, spacing: int = 54) -> None:
         self.app = app
         self.items = items
         self.x, self.y = x, y
@@ -172,7 +177,7 @@ class Menu:
 class Toast:
     """Krótki komunikat na dole ekranu (podpowiedzi, informacje o zdarzeniach)."""
 
-    def __init__(self, app: "App") -> None:
+    def __init__(self, app: App) -> None:
         self.app = app
         self.text = ""
         self.t = 0.0
@@ -200,7 +205,7 @@ class Toast:
         fonts.draw(target, self.text, 20, SNOW, (cx, rect.y + 10), role="body", align="center", shadow=False, alpha=int(255 * fade))
 
 
-def sprite_icon(app: "App", key: str, height_px: float) -> pygame.Surface:
+def sprite_icon(app: App, key: str, height_px: float) -> pygame.Surface:
     """Ikona UI z banku sprite'ów, przeskalowana do zadanej wysokości w pikselach."""
     base = app.art.bank.base(key)
     height_m = base.surface.get_height() / base.ppm

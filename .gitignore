@@ -1,8 +1,21 @@
+# Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
-.ruff_cache/
-*.wav
 dist/
 build/
+*.egg-info/
+
+# Narzędzia
+.pytest_cache/
+.ruff_cache/
+
+# Lokalne pliki, które nie mogą trafić do repozytorium (sekrety, ustawienia edytora)
+.env
+.env.*
+.vscode/
+.idea/
+
+# Wygenerowane dźwięki (gra liczy je sama przy starcie)
+*.wav

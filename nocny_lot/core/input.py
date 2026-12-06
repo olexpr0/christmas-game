@@ -21,6 +21,7 @@ class Action(Enum):
     CONFIRM = auto()
     BACK = auto()
     PAUSE = auto()
+    CAMERA = auto()
 
 
 BINDINGS: dict[Action, tuple[int, ...]] = {
@@ -34,6 +35,7 @@ BINDINGS: dict[Action, tuple[int, ...]] = {
     Action.CONFIRM: (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE),
     Action.BACK: (pygame.K_ESCAPE, pygame.K_BACKSPACE),
     Action.PAUSE: (pygame.K_ESCAPE, pygame.K_p),
+    Action.CAMERA: (pygame.K_v, pygame.K_c),
 }
 
 MOUSE_LEFT = 1

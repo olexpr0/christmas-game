@@ -1,12 +1,18 @@
 """Bank sprite'ów z pamięcią podręczną skalowania i wtopioną mgłą.
 
 Rzutowanie pseudo-3D wymaga rysowania każdego obiektu w innej skali co klatkę.
-Skalowanie w locie jest drogie, więc skale są kwantowane do "kubełków", a wynik razem
-z mgłą jest zapamiętywany. Kubełki są gęste dla dalekich (małych, wolno rosnących)
-obiektów i rzadsze dla bliskich, które mijają kamerę w ułamku sekundy, więc skok
-rozmiaru jest niezauważalny, a pamięć i liczba skalowań maleją wielokrotnie.
+Wygładzone skalowanie jest drogie, więc skale są kwantowane do "kubełków", a wynik razem
+z mgłą jest zapamiętywany. Na ekran trafia kubełek o skali tuż powyżej potrzebnej,
+zmniejszony szybkim skalowaniem do dokładnego rozmiaru, więc obiekty rosną płynnie.
+
+Kubełki są gęste tylko w strefie mgły (mgła zmienia się z odległością, więc musi być
+liczona często). Bliżej mgły nie ma, wystarczą rzadkie kubełki: mniej pamięci i prawie
+zero ponownych przeliczeń, gdy cache się zapełnia.
 
 transform.smoothscale: https://pyga.me/docs/ref/transform.html#pygame.transform.smoothscale
+transform.scale: https://pyga.me/docs/ref/transform.html#pygame.transform.scale
+Surface.get_bounding_rect: https://pyga.me/docs/ref/surface.html#pygame.Surface.get_bounding_rect
+surfarray.pixels3d: https://pyga.me/docs/ref/surfarray.html#pygame.surfarray.pixels3d
 Surface.fill z flagami mieszania: https://pyga.me/docs/ref/surface.html#pygame.Surface.fill
 Lista flag mieszania: https://pyga.me/docs/ref/special_flags_list.html
 """
@@ -17,6 +23,7 @@ from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+import numpy as np
 import pygame
 
 from nocny_lot.config import FOCAL, FOG_END, FOG_MAX, FOG_START
@@ -24,6 +31,10 @@ from nocny_lot.core.easing import clamp
 
 MIN_PPM = 0.6
 MAX_PPM = 160.0
+FOG_FREE_PPM = FOCAL / FOG_START  # skala, od której obiekt jest bliżej niż początek mgły
+FOG_STEP = 1.03                   # kubełki w strefie mgły (płynna mgła)
+NEAR_STEP = 1.2                   # kubełki bez mgły (rozmiar i tak jest dociągany do dokładnego)
+EXACT_SCALE_MIN_PX = 2            # mniejszą różnicę wysokości pomijamy: oszczędza skalowanie małych sprite'ów
 PREWARM_PPM = 9.0  # do tej skali kubełki są liczone z góry przy ładowaniu nocy
 MAX_CACHED_PIXELS = 350_000     # większe skale (obiekt tuż przy kamerze) rysujemy z wycinka, bez cache
 CACHE_PIXEL_BUDGET = 90_000_000   # ok. 360 MB: powyżej usuwamy najdawniej używane skale (LRU)
@@ -33,14 +44,11 @@ def _build_buckets() -> list[float]:
     values = [MIN_PPM]
     while values[-1] < MAX_PPM:
         ppm = values[-1]
-        step = 1.03 if ppm < 10 else 1.05 if ppm < 30 else 1.08
-        values.append(ppm * step)
+        values.append(ppm * (FOG_STEP if ppm < FOG_FREE_PPM else NEAR_STEP))
     return values
 
 
 BUCKETS = _build_buckets()
-# Granice między kubełkami (średnia geometryczna sąsiadów) do szybkiego wyszukiwania bisect.
-_EDGES = [(BUCKETS[i] * BUCKETS[i + 1]) ** 0.5 for i in range(len(BUCKETS) - 1)]
 
 
 @dataclass(slots=True)
@@ -52,11 +60,19 @@ class BaseSprite:
 
 
 def _bucket(ppm: float) -> int:
-    return bisect.bisect_left(_EDGES, ppm)
+    """Pierwszy kubełek o skali >= ppm: obraz z cache zawsze zmniejszamy, nigdy nie powiększamy."""
+    return min(bisect.bisect_left(BUCKETS, ppm), len(BUCKETS) - 1)
 
 
-def _bucket_ppm(bucket: int) -> float:
-    return BUCKETS[bucket]
+def _content_rect(surface: pygame.Surface, emissive: bool) -> pygame.Rect:
+    """Najmniejszy prostokąt z widoczną treścią (dla świateł: z niezerowym kolorem)."""
+    if not emissive:
+        return surface.get_bounding_rect()
+    lit = pygame.surfarray.pixels3d(surface).max(axis=2) > 0  # układ [x][y]
+    xs, ys = np.nonzero(lit.any(axis=1))[0], np.nonzero(lit.any(axis=0))[0]
+    if not len(xs):
+        return pygame.Rect(0, 0, 1, 1)
+    return pygame.Rect(int(xs[0]), int(ys[0]), int(xs[-1] - xs[0] + 1), int(ys[-1] - ys[0] + 1))
 
 
 def fog_amount(distance: float) -> float:
@@ -82,6 +98,13 @@ class SpriteBank:
         anchor: tuple[float, float] = (0.5, 1.0),
         emissive: bool = False,
     ) -> None:
+        # Puste brzegi (przezroczyste albo czarne przy świetle) tylko spowalniają skalowanie
+        # i blit, więc je obcinamy, a punkt zaczepienia przeliczamy względem wycinka.
+        w, h = surface.get_size()
+        rect = _content_rect(surface, emissive)
+        if rect.size != (w, h):
+            anchor = ((anchor[0] * w - rect.x) / rect.w, (anchor[1] * h - rect.y) / rect.h)
+            surface = surface.subsurface(rect).copy()
         self._base[key] = BaseSprite(surface, ppm, anchor, emissive)
         # Usuwamy stare wpisy tej samej nazwy (np. po zmianie palety nocy).
         for cache_key in [k for k in self._cache if k[0] == key]:
@@ -127,7 +150,9 @@ class SpriteBank:
                     self._store(cache_key, self._render(base, bucket))
 
     def get(self, key: str, ppm: float) -> pygame.Surface:
-        bucket = _bucket(ppm)
+        return self._cached(key, _bucket(ppm))
+
+    def _cached(self, key: str, bucket: int) -> pygame.Surface:
         cache_key = (key, bucket)
         surf = self._cache.get(cache_key)
         if surf is None:
@@ -138,7 +163,7 @@ class SpriteBank:
         return surf
 
     def _render(self, base: BaseSprite, bucket: int) -> pygame.Surface:
-        ppm = _bucket_ppm(bucket)
+        ppm = BUCKETS[bucket]
         factor = ppm / base.ppm
         w, h = base.surface.get_size()
         size = (max(1, round(w * factor)), max(1, round(h * factor)))
@@ -158,12 +183,19 @@ class SpriteBank:
         """Rysuje sprite tak, by jego punkt zaczepienia wypadł w (sx, sy)."""
         base = self._base[key]
         bw, bh = base.surface.get_size()
-        factor = _bucket_ppm(_bucket(ppm)) / base.ppm
+        bucket = _bucket(ppm)
+        factor = BUCKETS[bucket] / base.ppm
         if bw * bh * factor * factor > MAX_CACHED_PIXELS:
             return self._draw_cropped(target, base, sx, sy, ppm)
-        surf = self.get(key, ppm)
+        surf = self._cached(key, bucket)
         w, h = surf.get_size()
-        pos = (int(sx - w * base.anchor[0]), int(sy - h * base.anchor[1]))
+        # Dociągnięcie do dokładnego rozmiaru usuwa skoki wielkości (podskakiwanie budynków)
+        # przy przejściu między kubełkami.
+        exact_h = max(1, round(bh * ppm / base.ppm))
+        if h - exact_h >= EXACT_SCALE_MIN_PX:
+            w, h = max(1, round(bw * ppm / base.ppm)), exact_h
+            surf = pygame.transform.scale(surf, (w, h))
+        pos = (round(sx - w * base.anchor[0]), round(sy - h * base.anchor[1]))
         flags = pygame.BLEND_RGB_ADD if base.emissive else 0
         return target.blit(surf, pos, special_flags=flags)
 
@@ -177,7 +209,7 @@ class SpriteBank:
         factor = ppm / base.ppm
         bw, bh = base.surface.get_size()
         full = pygame.Rect(0, 0, round(bw * factor), round(bh * factor))
-        full.topleft = (int(sx - full.w * base.anchor[0]), int(sy - full.h * base.anchor[1]))
+        full.topleft = (round(sx - full.w * base.anchor[0]), round(sy - full.h * base.anchor[1]))
         visible = full.clip(target.get_clip())
         if visible.w <= 0 or visible.h <= 0:
             return visible

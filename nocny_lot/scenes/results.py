@@ -1,4 +1,8 @@
-"""Podsumowanie nocy: liczby wjeżdżają kolejno, gwiazdki oceny zapalają się z dźwiękiem."""
+"""Podsumowanie nocy: liczby wjeżdżają kolejno, gwiazdki oceny zapalają się z dźwiękiem.
+
+transform.smoothscale: https://pyga.me/docs/ref/transform.html#pygame.transform.smoothscale
+pygame.Rect: https://pyga.me/docs/ref/rect.html
+"""
 from __future__ import annotations
 
 import pygame

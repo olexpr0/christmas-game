@@ -1,4 +1,8 @@
-"""Postacie: sanie Mikołaja (widok od tyłu), Krampus, jego drony i wrony."""
+"""Postacie: sanie Mikołaja (widok od tyłu), Krampus, jego drony i wrony.
+
+pygame.Surface: https://pyga.me/docs/ref/surface.html
+Funkcje trygonometryczne (galop, skrzydła): https://docs.python.org/3/library/math.html#trigonometric-functions
+"""
 from __future__ import annotations
 
 import math

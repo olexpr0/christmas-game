@@ -1,4 +1,8 @@
-"""Sceny i menedżer scen z płynnym przejściem przez ciemność."""
+"""Sceny i menedżer scen z płynnym przejściem przez ciemność.
+
+Wzorzec stanu (sceny jako stany gry): https://gameprogrammingpatterns.com/state.html
+Surface.set_alpha: https://pyga.me/docs/ref/surface.html#pygame.Surface.set_alpha
+"""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -18,7 +22,7 @@ FADE_IN = 0.38
 class Scene:
     """Bazowa scena. Każdy ekran gry (menu, lot, sklep) dziedziczy po tej klasie."""
 
-    def __init__(self, app: "App") -> None:
+    def __init__(self, app: App) -> None:
         self.app = app
 
     def enter(self) -> None:

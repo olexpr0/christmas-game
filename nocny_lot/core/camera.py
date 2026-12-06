@@ -12,6 +12,8 @@ from nocny_lot.config import (
     CAM_UP,
     CENTER_X,
     FOCAL,
+    FP_BACK,
+    FP_UP,
     HORIZON_Y,
     NEAR_PLANE,
 )
@@ -30,18 +32,23 @@ class Camera:
         self._shake_t = 0.0
         self.offset_x = 0.0
         self.offset_y = 0.0
+        self.first_person = False  # True: kamera siedzi w saniach zamiast lecieć za nimi
+
+    def _target(self, x: float, y: float, z: float) -> tuple[float, float, float]:
+        if self.first_person:
+            return x, y + FP_UP, z - FP_BACK
+        return x * 0.82, y + CAM_UP, z - CAM_BACK
 
     def snap_to(self, target_x: float, target_y: float, target_z: float) -> None:
-        self.x = target_x * 0.82
-        self.y = target_y + CAM_UP
-        self.z = target_z - CAM_BACK
+        self.x, self.y, self.z = self._target(target_x, target_y, target_z)
 
     def follow(self, target_x: float, target_y: float, target_z: float, dt: float) -> None:
-        # Kamera podąża za saniami z lekkim opóźnieniem w poziomie, dzięki czemu
-        # sanie przesuwają się po ekranie i widać przechył.
-        self.x = damp(self.x, target_x * 0.82, 6.0, dt)
-        self.y = damp(self.y, target_y + CAM_UP, 7.0, dt)
-        self.z = target_z - CAM_BACK
+        # Kamera z tyłu podąża za saniami z lekkim opóźnieniem w poziomie, dzięki czemu
+        # sanie przesuwają się po ekranie i widać przechył. Z pierwszej osoby jest szybsza.
+        x, y, self.z = self._target(target_x, target_y, target_z)
+        k = 3.0 if self.first_person else 1.0
+        self.x = damp(self.x, x, 6.0 * k, dt)
+        self.y = damp(self.y, y, 7.0 * k, dt)
         self._update_shake(dt)
 
     def add_trauma(self, amount: float) -> None:

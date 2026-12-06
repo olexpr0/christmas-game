@@ -1,4 +1,8 @@
-"""Świat jednej nocy: aktualizacja obiektów, kolizje, doręczanie prezentów i rysowanie sceny 2.5D."""
+"""Świat jednej nocy: aktualizacja obiektów, kolizje i doręczanie prezentów. Rysowanie: world/render.py.
+
+Wykrywanie kolizji sfer i prostopadłościanów: https://developer.mozilla.org/en-US/docs/Games/Techniques/3D_collision_detection
+math.hypot: https://docs.python.org/3/library/math.html#math.hypot
+"""
 from __future__ import annotations
 
 import math
@@ -7,24 +11,16 @@ from dataclasses import dataclass, replace
 
 import pygame
 
-from nocny_lot.art.characters import LANTERN_OFFSET, SLEIGH_ANCHOR
 from nocny_lot.art.library import ArtLibrary
 from nocny_lot.art.palette import PALETTES
 from nocny_lot.config import (
-    CENTER_X,
     CHIMNEY_RADIUS,
-    HORIZON_Y,
     DRAW_DISTANCE,
-    NEAR_PLANE,
     PERFECT_RADIUS,
     REFERENCE_CHIMNEY_Y,
-    SLEIGH_PPM,
     SNOWBALL_SPEED,
-    SNOW,
-    STAR_GOLD,
 )
 from nocny_lot.core.camera import Camera
-from nocny_lot.core.easing import lerp_color as mix_color
 from nocny_lot.core.particles import ParticleSystem
 from nocny_lot.gameplay import throwing
 from nocny_lot.gameplay.session import BOSS_DOWN_POINTS, BOSS_HIT_POINTS, CROW_POINTS, DRONE_POINTS, Session
@@ -39,7 +35,6 @@ from nocny_lot.world.entities import (
     House,
     Krampus,
     Pickup,
-    RenderContext,
     Snowball,
     Star,
     StormCell,
@@ -48,6 +43,7 @@ from nocny_lot.world.entities import (
 )
 from nocny_lot.world.generator import ENDLESS_RAMP, WorldGenerator
 from nocny_lot.world.nights import NightDef
+from nocny_lot.world.render import WorldRenderer
 from nocny_lot.world.weather import Snowfall
 
 PLAYER_RADIUS = 1.3
@@ -142,13 +138,13 @@ class World:
         self.boss_defeated = False
         self.throw_buffer = 0.0
         self.shockwaves: list[Shockwave] = []
-        self._ghosts: dict[int, pygame.Surface] = {}  # półprzezroczyste klatki sań (cache)
         self.events: list[Event] = []
         self.t = 0.0
         self.wind = 0.0
         self.flash = 0.0
         self.outcome: str | None = None
         self.aim: AimPreview | None = None
+        self.renderer = WorldRenderer(self)
         self.generator.fill(self, DRAW_DISTANCE + 40)
 
     # --- rejestr ------------------------------------------------------------------
@@ -282,7 +278,15 @@ class World:
             return False
         vz = (house.z - origin[2]) / t
         speed = self.player.speed
-        return speed + throwing.MIN_FORWARD <= vz <= speed + throwing.MAX_FORWARD + 12 and abs(house.chimney_x - origin[0]) / t < 26
+        if not (speed + throwing.MIN_FORWARD <= vz <= speed + throwing.MAX_FORWARD + 12 and abs(house.chimney_x - origin[0]) / t < 26):
+            return False
+        return not self._path_blocked(origin, self._steer(origin, (0.0, vy, 0.0), house), t)
+
+    def _path_blocked(self, origin, vel, t_end: float) -> bool:
+        """Czy tor prezentu przechodzi przez wieżę (komina za wieżowcem nie da się namierzyć)."""
+        if not self.towers:
+            return False
+        return any(t.collides(x, y, z, 0.0) for x, y, z in throwing.trajectory(origin, vel, t_end, 24) for t in self.towers)
 
     def _lock_target(self, aim_screen: tuple[float, float] | None, origin, vel) -> tuple[House | None, float]:
         """Namierzanie komina. Zwraca dom i "surowy" błąd celowania w metrach (do oceny Idealnie!).
@@ -424,6 +428,11 @@ class World:
                     self.emit("miss", g.x, g.y, g.z)
                     self.particles.burst(g.x, g.y, g.z, 10, 5.0, ((200, 210, 240),), 0.25, 0.6, -10.0)
                     break
+            if g.alive and any(t.collides(g.x, g.y, g.z, 0.0) for t in self.towers):
+                g.alive = False
+                session.miss()
+                self.emit("miss", g.x, g.y, g.z)
+                self.particles.burst(g.x, g.y, g.z, 12, 5.0, ((210, 220, 250),), 0.3, 0.7, -10.0)
             if g.alive and g.y < 0.3:
                 g.alive = False
                 session.miss()
@@ -499,7 +508,7 @@ class World:
                 self.boss_defeated = True
                 points = session.add_points(BOSS_DOWN_POINTS)
                 self.emit("boss_down", x, y, z, points)
-                self.particles.burst(x, y, z, 120, 22.0, GOLD_SPARKS + ((255, 80, 80),), 0.6, 1.8, -3.0)
+                self.particles.burst(x, y, z, 120, 22.0, (*GOLD_SPARKS, (255, 80, 80)), 0.6, 1.8, -3.0)
                 self.camera.add_trauma(0.8)
             else:
                 self.emit("boss_hit", x, y, z, session.add_points(BOSS_HIT_POINTS))
@@ -529,7 +538,8 @@ class World:
     def summon_drones(self, count: int) -> None:
         p = self.player
         for i in range(count):
-            self.add(Drone(self.rng.uniform(-20, 20), p.y + self.rng.uniform(-4, 4), p.z + 110 + i * 14, self.rng.uniform(6, 12), self.rng.uniform(0.8, 1.4), self.rng.uniform(0, math.tau)))
+            rnd = self.rng.uniform
+            self.add(Drone(rnd(-20, 20), p.y + rnd(-4, 4), p.z + 110 + i * 14, amp=rnd(6, 12), freq=rnd(0.8, 1.4), phase=rnd(0, math.tau)))
 
     def on_lightning(self, strike: Strike) -> None:
         self.flash = 0.75
@@ -591,166 +601,15 @@ class World:
         colors = BOOST_TRAIL if p.boosting else TRAIL_COLORS
         for _ in range(3 if p.boosting else 1):
             side = self.rng.choice((-1.3, 1.3))
-            self.particles.emit(p.x + side + rnd(-0.2, 0.2), p.y - 1.0, p.z - 0.5, rnd(-0.5, 0.5), rnd(-1.5, -0.3), p.speed * 0.25, rnd(0.5, 0.9), rnd(0.12, 0.22), colors[self.rng.randrange(2)], 0.0, 1.0)
+            self.particles.emit(
+                p.x + side + rnd(-0.2, 0.2), p.y - 1.0, p.z - 0.5,
+                rnd(-0.5, 0.5), rnd(-1.5, -0.3), p.speed * 0.25,
+                life=rnd(0.5, 0.9), size=rnd(0.12, 0.22), color=colors[self.rng.randrange(2)], gravity=0.0, drag=1.0,
+            )
 
     # --- rysowanie --------------------------------------------------------------
     def draw(self, target: pygame.Surface) -> None:
-        cam = self.camera
-        bank = self.lib.bank
-        ctx = RenderContext(cam, bank, self.lib.glows, self.t, self.art.palette.fog)
-        self.art.sky.draw(target, cam, self.t)
-        self.art.ground.draw(target, cam)
-
-        near, far = cam.z + NEAR_PLANE, cam.z + DRAW_DISTANCE
-        visible = [e for e in self.entities if near < e.z < far or isinstance(e, StormCell)]
-        visible.sort(key=_depth_key, reverse=True)
-        sleigh_drawn = False
-        pz = self.player.z
-        for e in visible:
-            if not sleigh_drawn and e.z < pz:
-                self._draw_sleigh(target)
-                sleigh_drawn = True
-            e.draw(target, ctx)
-        if not sleigh_drawn:
-            self._draw_sleigh(target)
-        self.particles.draw(target, cam)
-        self._draw_aim(target)
-        self._draw_speed_lines(target)
-        self.snow.draw(target, cam)
-        target.blit(self.lib.vignette, (0, 0))
-        if self.flash > 0:
-            k = int(min(1.0, self.flash) * 90)
-            target.fill((k, k, int(k * 1.15)), special_flags=pygame.BLEND_RGB_ADD)
-
-    def _draw_sleigh(self, target: pygame.Surface) -> None:
-        p = self.player
-        if p.invuln > 0 and int(p.invuln * 12) % 2 == 0:
-            return
-        proj = self.camera.project(p.x, p.y, p.z)
-        if proj is None:
-            return
-        sx, sy, _ = proj
-        sy += math.sin(self.t * 5.2) * 2.0
-        surf = self.lib.sleigh.get(p.frame, p.bank)
-        bw, bh = self.lib.sleigh.base_size
-        angle = math.radians(p.bank)
-        cos_a, sin_a = math.cos(angle), math.sin(angle)
-
-        def rotate(dx: float, dy: float) -> tuple[float, float]:
-            # Obrót przeciwny do wskazówek zegara w układzie ekranu (oś y w dół), jak w pygame.transform.rotate.
-            return dx * cos_a + dy * sin_a, -dx * sin_a + dy * cos_a
-
-        ox, oy = rotate(0.0, (0.5 - SLEIGH_ANCHOR[1]) * bh)
-        # Magiczna poświata pod płozami (przy przyspieszeniu chłodniejsza i mocniejsza).
-        aura = (110, 210, 255) if p.boosting else (255, 190, 110)
-        self.lib.glows.draw(target, aura, sx, sy + 34, 110, 0.42 if p.boosting else 0.26)
-        pos = (sx + ox - surf.get_width() / 2, sy + oy - surf.get_height() / 2)
-        if self._aim_behind_sleigh(pygame.Rect(pos, surf.get_size()).inflate(-60, -50)):
-            surf = self._ghost(surf)  # półprzezroczyste sanie nie zasłaniają celu
-        target.blit(surf, pos)
-        lx, ly = rotate(LANTERN_OFFSET[0] * SLEIGH_PPM, LANTERN_OFFSET[1] * SLEIGH_PPM)
-        flicker = 0.8 + 0.2 * math.sin(self.t * 13.0) * math.sin(self.t * 7.0)
-        self.lib.glows.draw(target, (255, 190, 100), sx + lx, sy + ly, 26, flicker)
-
-    def _aim_behind_sleigh(self, rect: pygame.Rect) -> bool:
-        aim = self.aim
-        if aim is None or self.demo:
-            return False
-        proj = self.camera.project(aim.x, aim.plane_y, aim.z)
-        return proj is not None and rect.collidepoint(proj[0], proj[1])
-
-    def _ghost(self, surf: pygame.Surface) -> pygame.Surface:
-        ghost = self._ghosts.get(id(surf))
-        if ghost is None:
-            ghost = surf.copy()
-            ghost.set_alpha(140)
-            self._ghosts[id(surf)] = ghost
-        return ghost
-
-    def _draw_speed_lines(self, target: pygame.Surface) -> None:
-        """Smugi prędkości rozchodzące się od punktu zbiegu, gdy renifery przyspieszają."""
-        p = self.player
-        k = (p.speed / max(1.0, self.base_speed) - 1.08) / 0.4
-        if k <= 0 or self.demo:
-            return
-        k = min(1.0, k)
-        rng = random.Random(int(self.t * 24))  # nowy układ smug co kilka klatek: wrażenie pędu
-        cx, cy = CENTER_X + self.camera.offset_x, HORIZON_Y + self.camera.offset_y
-        color = mix_color(self.art.palette.fog, (235, 245, 255), 0.3 + 0.25 * k)
-        for _ in range(int(8 + 10 * k)):
-            a = rng.uniform(0, math.tau)
-            r0 = rng.uniform(320, 560)
-            r1 = r0 + rng.uniform(50, 140) * k
-            pygame.draw.aaline(target, color, (cx + math.cos(a) * r0, cy + math.sin(a) * r0 * 0.75), (cx + math.cos(a) * r1, cy + math.sin(a) * r1 * 0.75))
-
-    def _draw_shockwaves(self, target: pygame.Surface) -> None:
-        for wave in self.shockwaves:
-            proj = self.camera.project(wave.x, wave.y + 0.4, wave.z)
-            if proj is None:
-                continue
-            sx, sy, ppm = proj
-            k = wave.t / wave.life
-            r = (1.2 + 5.5 * (1 - (1 - k) ** 3)) * ppm
-            width = max(1, int((1 - k) * ppm * 0.5))
-            color = (int(255 * (1 - k * 0.5)), int(206 * (1 - k * 0.6)), int(90 * (1 - k)))
-            pygame.draw.ellipse(target, color, (sx - r, sy - r * 0.34, r * 2, r * 0.68), width)
-            self.lib.glows.draw(target, (255, 200, 110), sx, sy - (k * 3.0) * ppm, max(4.0, ppm * 1.6 * (1 - k)), 1 - k)
-
-    def _draw_aim(self, target: pygame.Surface) -> None:
-        self._draw_shockwaves(target)
-        aim = self.aim
-        if aim is None or self.demo:
-            return
-        cam = self.camera
-        glows = self.lib.glows
-        pulse = 0.5 + 0.5 * math.sin(self.t * 8.0)
-        color = STAR_GOLD if aim.assist else SNOW
-        # Tor lotu: kropki gęstnieją i jaśnieją ku miejscu lądowania.
-        for i, (x, y, z) in enumerate(aim.path[1:-1]):
-            proj = cam.project(x, y, z)
-            if proj:
-                glows.draw(target, color, proj[0], proj[1], max(2.5, proj[2] * 0.26), 0.3 + i * 0.08)
-        if aim.target is None and aim.hint is not None:
-            self._draw_hint(target, aim.hint, pulse)
-        proj = cam.project(aim.x, aim.plane_y, aim.z)
-        if proj is None:
-            return
-        sx, sy, ppm = proj
-        squash = 0.36
-        if aim.target is not None:
-            # Namierzony komin: złote klamry kręcą się wokół wylotu.
-            r = max(24.0, (CHIMNEY_RADIUS + 1.2) * ppm)
-            glows.draw(target, (255, 180, 70), sx, sy, r * 1.5, 0.6 + 0.3 * pulse)
-            for i in range(4):
-                a0 = self.t * 2.2 + i * math.pi / 2
-                pts = [(sx + math.cos(a0 + j * 0.16) * r, sy + math.sin(a0 + j * 0.16) * r * squash) for j in range(6)]
-                pygame.draw.lines(target, STAR_GOLD, False, pts, 4)
-            # Strzałka "tu wpadnie" nad namierzonym kominem.
-            ay = sy - r * squash - 10 - pulse * 4
-            pygame.draw.polygon(target, STAR_GOLD, [(sx - 9, ay - 10), (sx + 9, ay - 10), (sx, ay)])
-            inner = r * 0.38
-            pygame.draw.ellipse(target, (255, 240, 200), (sx - inner, sy - inner * squash, inner * 2, inner * 2 * squash), 2)
-        else:
-            r = max(12.0, CHIMNEY_RADIUS * ppm)
-            glows.draw(target, (110, 120, 170), sx, sy, r * 1.2, 0.35 + 0.2 * pulse)
-            pygame.draw.ellipse(target, color, (sx - r, sy - r * squash, r * 2, r * 2 * squash), 2)
-            pygame.draw.circle(target, color, (sx, sy), 2)
-
-    def _draw_hint(self, target: pygame.Surface, house: House, pulse: float) -> None:
-        """Złota strzałka nad najbliższym czekającym domem: tam warto skręcić."""
-        proj = self.camera.project(house.chimney_x, house.chimney_top + 4.5 + pulse * 0.8, house.z)
-        if proj is None:
-            return
-        sx, sy, ppm = proj
-        size = max(9.0, min(18.0, ppm * 0.9))
-        self.lib.glows.draw(target, (255, 170, 60), sx, sy, size * 2.2, 0.5)
-        pygame.draw.polygon(target, STAR_GOLD, [(sx - size, sy - size * 0.6), (sx + size, sy - size * 0.6), (sx, sy + size * 0.7)])
-        pygame.draw.polygon(target, (255, 244, 210), [(sx - size * 0.45, sy - size * 0.35), (sx + size * 0.45, sy - size * 0.35), (sx, sy + size * 0.2)])
-
-
-def _depth_key(e: Entity) -> float:
-    return e.z
-
+        self.renderer.draw(target)
 
 def _dist(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
     return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2)

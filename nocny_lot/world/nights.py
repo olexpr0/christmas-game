@@ -1,4 +1,7 @@
-"""Definicje nocy (poziomów). Dane oddzielone od logiki, żeby łatwo balansować grę."""
+"""Definicje nocy (poziomów). Dane oddzielone od logiki, żeby łatwo balansować grę.
+
+dataclasses: https://docs.python.org/3/library/dataclasses.html
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass

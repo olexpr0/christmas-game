@@ -46,7 +46,8 @@ def paint_rosette(radius: int, colors: tuple[Color, Color, Color], locked: bool)
         a = i * math.tau / 8 + math.pi / 8
         tip = (c + math.cos(a) * r * 0.62, c + math.sin(a) * r * 0.62)
         side = a + math.pi / 2
-        pygame.draw.polygon(surf, inner, [(c + math.cos(side) * r * 0.14, c + math.sin(side) * r * 0.14), tip, (c - math.cos(side) * r * 0.14, c - math.sin(side) * r * 0.14)])
+        dx, dy = math.cos(side) * r * 0.14, math.sin(side) * r * 0.14
+        pygame.draw.polygon(surf, inner, [(c + dx, c + dy), tip, (c - dx, c - dy)])
     pygame.draw.circle(surf, outer, (c, c), r * 0.3)
     pygame.draw.circle(surf, (250, 244, 228), (c, c), r * 0.2)
     pygame.draw.circle(surf, middle, (c, c), r * 0.1)

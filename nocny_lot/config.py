@@ -1,4 +1,8 @@
-"""Globalne stałe gry: ekran, kamera pseudo-3D, fizyka i tokeny designu."""
+"""Globalne stałe gry: ekran, kamera pseudo-3D, fizyka i tokeny designu.
+
+Zmienna %APPDATA%: https://learn.microsoft.com/en-us/windows/deployment/usmt/usmt-recognized-environment-variables
+pathlib: https://docs.python.org/3/library/pathlib.html
+"""
 from __future__ import annotations
 
 import os
@@ -19,6 +23,8 @@ HORIZON_Y = 250          # linia horyzontu na ekranie [px]
 FOCAL = 700.0            # ogniskowa rzutowania [px]
 CAM_BACK = 13.0          # odległość kamery za saniami [m]
 CAM_UP = 3.2             # wysokość kamery nad saniami [m]
+FP_BACK = 1.0            # widok z pierwszej osoby: kamera na koźle sań [m]
+FP_UP = 0.9
 NEAR_PLANE = 1.5         # obiekty bliżej niż to nie są rysowane [m]
 DRAW_DISTANCE = 300.0    # zasięg rysowania [m]
 FOG_START = 55.0

@@ -1,4 +1,8 @@
-"""Opady śniegu w przestrzeni kamery: płatki nadlatują z głębi i dają poczucie prędkości."""
+"""Opady śniegu w przestrzeni kamery: płatki nadlatują z głębi i dają poczucie prędkości.
+
+Model rzutu otworkowego: https://en.wikipedia.org/wiki/Pinhole_camera_model
+Flagi mieszania (BLEND_RGB_ADD): https://pyga.me/docs/ref/special_flags_list.html
+"""
 from __future__ import annotations
 
 import random

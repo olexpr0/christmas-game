@@ -13,7 +13,8 @@ from collections.abc import Callable
 import numpy as np
 
 from nocny_lot.audio import synth as s
-from nocny_lot.audio.synth import Track, midi_to_freq as hz
+from nocny_lot.audio.synth import Track
+from nocny_lot.audio.synth import midi_to_freq as hz
 
 # --- Muzyka ---------------------------------------------------------------------
 

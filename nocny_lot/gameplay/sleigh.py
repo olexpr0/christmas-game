@@ -1,4 +1,8 @@
-"""Sanie gracza: sterowanie z bezwładnością, przyspieszenie reniferów, zdrowie i zapasy."""
+"""Sanie gracza: sterowanie z bezwładnością, przyspieszenie reniferów, zdrowie i zapasy.
+
+Całkowanie ruchu (prędkość, przyspieszenie, dt): https://gafferongames.com/post/integration_basics/
+Wygładzanie wykładnicze: core/easing.py (damp)
+"""
 from __future__ import annotations
 
 from nocny_lot.config import PLAYER_X_LIMIT, PLAYER_Y_MAX, PLAYER_Y_MIN

@@ -1,4 +1,7 @@
-"""Sterowanie: klawiatura (pełna obsługa) i mysz (celowanie i rzuty)."""
+"""Sterowanie: klawiatura (pełna obsługa) i mysz (celowanie i rzuty).
+
+pygame.Surface.blit: https://pyga.me/docs/ref/surface.html#pygame.Surface.blit
+"""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -15,6 +18,7 @@ KEYBOARD = (
     (("Spacja",), "rzut prezentem w miejsce pierścienia celownika"),
     (("F",), "śnieżka w najbliższy cel przed saniami"),
     (("Shift",), "przyspieszenie reniferów"),
+    (("V",), "widok zza sań albo z pierwszej osoby"),
     (("Esc",), "pauza"),
     (("F11",), "pełny ekran"),
 )
@@ -56,7 +60,7 @@ class HelpScene(Scene):
             for key in keys:
                 x += keycap(self.app, surface, key, x, y) + 6
             fonts.draw(surface, text, 17, SNOW, (max(x + 10, 290), y + 6), role="body", shadow=False)
-            y += 52
+            y += 46
 
         panel(surface, (728, 160, 488, 400))
         fonts.draw(surface, "Mysz", 24, STAR_GOLD, (760, 182))

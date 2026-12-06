@@ -1,6 +1,8 @@
 """Obiekty świata. Każdy zna swoją pozycję w metrach i umie się narysować przez kamerę.
 
 Logika kolizji i zdarzeń jest w World. Tutaj są tylko stan, ruch i rysowanie.
+pygame.draw.ellipse: https://pyga.me/docs/ref/draw.html#pygame.draw.ellipse
+Flagi mieszania (BLEND_RGB_ADD): https://pyga.me/docs/ref/special_flags_list.html
 """
 from __future__ import annotations
 
@@ -55,13 +57,13 @@ def _on_screen(sx: float, half_width_px: float) -> bool:
 
 
 class Entity:
-    __slots__ = ("x", "y", "z", "alive")
+    __slots__ = ("alive", "x", "y", "z")
 
     def __init__(self, x: float, y: float, z: float) -> None:
         self.x, self.y, self.z = x, y, z
         self.alive = True
 
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         pass
 
     def draw(self, target: pygame.Surface, ctx: RenderContext) -> None:
@@ -83,7 +85,7 @@ class Entity:
 # --- Zabudowa --------------------------------------------------------------------
 
 class House(Entity):
-    __slots__ = ("variant", "side", "info", "waiting", "delivered_t", "key", "phase")
+    __slots__ = ("delivered_t", "info", "key", "phase", "side", "variant", "waiting")
 
     def __init__(self, x: float, z: float, variant: int, side: int, info: HouseInfo, waiting: bool, phase: float) -> None:
         super().__init__(x, 0.0, z)
@@ -105,7 +107,7 @@ class House(Entity):
         self.waiting = False
         self.delivered_t = 2.5
 
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         if self.delivered_t > 0:
             self.delivered_t = max(0.0, self.delivered_t - dt)
 
@@ -149,7 +151,7 @@ class House(Entity):
 
 
 class Tree(Entity):
-    __slots__ = ("key", "glow_key")
+    __slots__ = ("glow_key", "key")
 
     def __init__(self, x: float, z: float, variant: int, has_glow: bool) -> None:
         super().__init__(x, 0.0, z)
@@ -161,7 +163,7 @@ class Tree(Entity):
 
 
 class Tower(Entity):
-    __slots__ = ("key", "glow_key", "info")
+    __slots__ = ("glow_key", "info", "key")
 
     def __init__(self, x: float, z: float, kind: str, variant: int, info: TowerInfo) -> None:
         super().__init__(x, 0.0, z)
@@ -169,9 +171,10 @@ class Tower(Entity):
         self.glow_key = f"{self.key}_glow" if info.has_glow else None
         self.info = info
 
-    def collides(self, px: float, py: float, pz: float) -> bool:
-        half_depth = min(self.info.width, 6.0) / 2 + 0.8
-        return abs(pz - self.z) < half_depth and abs(px - self.x) < self.info.width / 2 + 1.1 and py < self.info.height + 0.4
+    def collides(self, px: float, py: float, pz: float, margin: float = 1.0) -> bool:
+        """Czy punkt jest w bryle wieży; margin=1 dla sań, 0 dla prezentów."""
+        half_depth = min(self.info.width, 6.0) / 2 + 0.8 * margin
+        return abs(pz - self.z) < half_depth and abs(px - self.x) < self.info.width / 2 + 1.1 * margin and py < self.info.height + 0.4 * margin
 
     def draw(self, target: pygame.Surface, ctx: RenderContext) -> None:
         proj = ctx.camera.project(self.x, 0.0, self.z)
@@ -188,7 +191,7 @@ class Tower(Entity):
 # --- Zagrożenia w powietrzu -----------------------------------------------------
 
 class Drone(Entity):
-    __slots__ = ("x0", "amp", "freq", "phase", "radius", "vx", "vy")
+    __slots__ = ("amp", "freq", "phase", "radius", "vx", "vy", "x0")
 
     def __init__(self, x: float, y: float, z: float, amp: float, freq: float, phase: float) -> None:
         super().__init__(x, y, z)
@@ -196,7 +199,7 @@ class Drone(Entity):
         self.radius = 1.5
         self.vx = self.vy = 0.0
 
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         t = world.t
         self.vx = math.cos(t * self.freq + self.phase) * self.amp * self.freq
         self.vy = math.cos(t * 2.3 + self.phase) * 0.8
@@ -216,7 +219,7 @@ class Drone(Entity):
 class CrowFlock(Entity):
     """Stado wron leci w poprzek trasy. Każdy ptak to osobny cel do trafienia śnieżką."""
 
-    __slots__ = ("vx", "birds")
+    __slots__ = ("birds", "vx")
 
     def __init__(self, x: float, y: float, z: float, vx: float, count: int, rng: random.Random) -> None:
         super().__init__(x, y, z)
@@ -229,7 +232,7 @@ class CrowFlock(Entity):
                 dx, dy, dz, phase, _ = bird
                 yield bird, self.x + dx, self.y + dy + math.sin(t * 3.0 + phase) * 0.4, self.z + dz
 
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         self.x += self.vx * dt
         if abs(self.x) > 60 or not any(b[4] for b in self.birds):
             self.alive = False
@@ -246,7 +249,7 @@ class CrowFlock(Entity):
 
 
 class Strike:
-    __slots__ = ("x", "z", "warn", "bolt", "variant")
+    __slots__ = ("bolt", "variant", "warn", "x", "z")
 
     def __init__(self, x: float, z: float, variant: int) -> None:
         self.x, self.z = x, z
@@ -258,7 +261,7 @@ class Strike:
 class StormCell(Entity):
     CLOUD_Y = 40.0
 
-    __slots__ = ("width", "length", "wind_dir", "strikes", "timer", "rng", "clouds")
+    __slots__ = ("clouds", "length", "rng", "strikes", "timer", "width", "wind_dir")
 
     def __init__(self, x: float, z: float, width: float, length: float, rng: random.Random) -> None:
         super().__init__(x, self.CLOUD_Y, z)
@@ -272,7 +275,7 @@ class StormCell(Entity):
     def contains(self, px: float, pz: float) -> bool:
         return self.z - 30 < pz < self.z + self.length and abs(px - self.x) < self.width / 2 + 10
 
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         p = world.player
         for s in self.strikes:
             if s.warn > 0:
@@ -316,14 +319,14 @@ class StormCell(Entity):
 # --- Przedmioty ----------------------------------------------------------------------
 
 class Star(Entity):
-    __slots__ = ("phase", "base_y")
+    __slots__ = ("base_y", "phase")
 
     def __init__(self, x: float, y: float, z: float, phase: float) -> None:
         super().__init__(x, y, z)
         self.phase = phase
         self.base_y = y
 
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         p = world.player
         dx, dy, dz = p.x - self.x, p.y - self.y, p.z + 1.5 - self.z
         dist = math.sqrt(dx * dx + dy * dy + dz * dz)
@@ -341,13 +344,13 @@ class Star(Entity):
 
 
 class Pickup(Entity):
-    __slots__ = ("kind", "phase", "base_y")
+    __slots__ = ("base_y", "kind", "phase")
 
     def __init__(self, kind: str, x: float, y: float, z: float, phase: float) -> None:
         super().__init__(x, y, z)
         self.kind, self.phase, self.base_y = kind, phase, y
 
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         self.y = self.base_y + math.sin(world.t * 2.0 + self.phase) * 0.5
 
     def draw(self, target: pygame.Surface, ctx: RenderContext) -> None:
@@ -357,7 +360,7 @@ class Pickup(Entity):
 # --- Pociski ------------------------------------------------------------------
 
 class Gift(Entity):
-    __slots__ = ("vx", "vy", "vz", "color", "spin", "raw_error", "prev_y", "age", "target")
+    __slots__ = ("age", "color", "prev_y", "raw_error", "spin", "target", "vx", "vy", "vz")
 
     def __init__(self, pos, vel, color: int, raw_error: float, target: House | None = None) -> None:
         super().__init__(*pos)
@@ -369,7 +372,7 @@ class Gift(Entity):
         self.prev_y = self.y
         self.age = 0.0
 
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         self.prev_y = self.y
         self.vy -= GRAVITY * dt
         self.x += self.vx * dt
@@ -383,14 +386,14 @@ class Gift(Entity):
 
 
 class Snowball(Entity):
-    __slots__ = ("vx", "vy", "vz", "life")
+    __slots__ = ("life", "vx", "vy", "vz")
 
     def __init__(self, pos, vel) -> None:
         super().__init__(*pos)
         self.vx, self.vy, self.vz = vel
         self.life = 1.3
 
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         self.x += self.vx * dt
         self.y += self.vy * dt
         self.z += self.vz * dt
@@ -403,14 +406,14 @@ class Snowball(Entity):
 
 
 class Coal(Entity):
-    __slots__ = ("vx", "vy", "vz", "radius")
+    __slots__ = ("radius", "vx", "vy", "vz")
 
     def __init__(self, pos, vel) -> None:
         super().__init__(*pos)
         self.vx, self.vy, self.vz = vel
         self.radius = 1.0
 
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         self.x += self.vx * dt
         self.y += self.vy * dt
         self.z += self.vz * dt
@@ -425,7 +428,7 @@ class Krampus(Entity):
     MAX_HP = 20
     RADIUS = 3.2
 
-    __slots__ = ("hp", "rel_z", "attack_t", "throw_pose", "flash", "summoned", "entering", "t0", "rng", "vx", "vy")
+    __slots__ = ("attack_t", "entering", "flash", "hp", "rel_z", "rng", "summoned", "t0", "throw_pose", "vx", "vy")
 
     def __init__(self, player_z: float, rng: random.Random) -> None:
         super().__init__(0.0, 26.0, player_z + 170.0)
@@ -449,7 +452,7 @@ class Krampus(Entity):
     def center(self) -> tuple[float, float, float]:
         return self.x, self.y + 3.2, self.z
 
-    def update(self, dt: float, world: "World") -> None:
+    def update(self, dt: float, world: World) -> None:
         p = world.player
         self.t0 += dt
         target_rel = 48.0 + math.sin(self.t0 * 0.6) * 5.0

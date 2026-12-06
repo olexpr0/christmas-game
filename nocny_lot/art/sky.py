@@ -169,7 +169,9 @@ class SkyRenderer:
         snow = mix(self.palette.snow_shade, color, 1 - snow_k)
         for (px, py) in peaks:
             cap = (height - py) * 0.28
-            pygame.draw.polygon(surf, snow, [(px - cap * 0.9, py + cap), (px, py), (px + cap * 0.9, py + cap), (px + cap * 0.3, py + cap * 0.7), (px - cap * 0.2, py + cap * 1.05)])
+            pygame.draw.polygon(surf, snow, [
+                (px - cap * 0.9, py + cap), (px, py), (px + cap * 0.9, py + cap), (px + cap * 0.3, py + cap * 0.7), (px - cap * 0.2, py + cap * 1.05),
+            ])
         return surf.convert_alpha()
 
     def _build_skyline(self, rng: random.Random) -> pygame.Surface:

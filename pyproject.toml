@@ -1,0 +1,29 @@
+# Metadane projektu i konfiguracja narzędzi.
+# pyproject.toml: https://packaging.python.org/en/latest/guides/writing-pyproject-toml/
+# Ustawienia ruff: https://docs.astral.sh/ruff/settings/
+# Ustawienia pytest: https://docs.pytest.org/en/stable/reference/customize.html#pyproject-toml
+
+[project]
+name = "nocny-lot"
+version = "1.0.0"
+description = "Świąteczna gra 2.5D w Pythonie: rozwoź prezenty saniami nad uśpionymi miastami."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pygame-ce==2.5.8",
+    "numpy>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.ruff]
+line-length = 160
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001"]  # polskie typografie (×, „”) w napisach są celowe
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

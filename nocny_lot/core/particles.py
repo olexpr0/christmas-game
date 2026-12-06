@@ -20,7 +20,7 @@ MAX_PARTICLES = 900
 
 
 class Particle:
-    __slots__ = ("x", "y", "z", "vx", "vy", "vz", "life", "max_life", "size", "color", "gravity", "drag")
+    __slots__ = ("color", "drag", "gravity", "life", "max_life", "size", "vx", "vy", "vz", "x", "y", "z")
 
     def __init__(self, x, y, z, vx, vy, vz, life, size, color, gravity, drag) -> None:
         self.x, self.y, self.z = x, y, z
