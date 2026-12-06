@@ -162,8 +162,13 @@ class SpriteBank:
         if bw * bh * factor * factor > MAX_CACHED_PIXELS:
             return self._draw_cropped(target, base, sx, sy, ppm)
         surf = self.get(key, ppm)
-        w, h = surf.get_size()
-        pos = (int(sx - w * base.anchor[0]), int(sy - h * base.anchor[1]))
+        # Kubełek ma skalę "mniej więcej": przeskalowanie do dokładnego rozmiaru usuwa
+        # skoki wielkości (podskakiwanie budynków) przy przejściu między kubełkami.
+        size = (max(1, round(bw * ppm / base.ppm)), max(1, round(bh * ppm / base.ppm)))
+        if surf.get_size() != size:
+            surf = pygame.transform.scale(surf, size)
+        w, h = size
+        pos = (round(sx - w * base.anchor[0]), round(sy - h * base.anchor[1]))
         flags = pygame.BLEND_RGB_ADD if base.emissive else 0
         return target.blit(surf, pos, special_flags=flags)
 
