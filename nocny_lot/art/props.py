@@ -3,10 +3,13 @@
 Domy są rysowane w widoku 3/4 z góry: fasada, widoczny bok i połać dachu.
 Bok jest po tej stronie, którą widzi kamera, więc każdy dom ma dwa warianty (lewy i prawy),
 co daje przekonującą paralaksę 2.5D.
+Rzut ukośny (widok 3/4): https://en.wikipedia.org/wiki/Oblique_projection
+pygame.Surface: https://pyga.me/docs/ref/surface.html
 """
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import pygame
@@ -16,6 +19,7 @@ from nocny_lot.art.palette import NightPalette
 from nocny_lot.config import BASE_PPM
 
 Color = tuple[int, int, int]
+YFunc = Callable[[float], float]  # wysokość nad ziemią [m] -> y na płótnie
 
 SIDE_W = 1.7   # widoczna głębokość boku domu [m]
 RISE = 1.1     # o ile bok "wznosi się" ku horyzontowi [m]
@@ -107,15 +111,47 @@ def paint_house(spec: HouseSpec, side: int, palette: NightPalette, ppm: float = 
         py = Y(wall_h) + 0.05 - (roof_h + 0.27) * (1 - abs(t - 0.5) * 2)
         base.poly(snow, [(px - 0.09, py + 0.15), (px + 0.09, py + 0.15), (px, py + 0.15 + 0.25 + (i % 3) * 0.12)])
 
-    # 5. Okna: szyby w warstwie bazowej, światło w warstwie świecącej.
+    # 5. Okna i drzwi: szyby w warstwie bazowej, światło w warstwie świecącej.
+    _paint_windows(base, glow, spec, palette, x0, w, Y)
+    _paint_door(base, glow, spec, palette, mid, Y)
+
+    # 6. Zaspy przy ścianie.
+    for i in range(9):
+        t = i / 8
+        base.ellipse(snow, x0 - 0.6 + (w + 1.2) * t - 0.6, Y(0.35), 1.3, 0.75)
+
+    # 7. Komin na połaci od strony widocznego boku.
+    chim_dx, chim_top = _paint_chimney(base, spec, side, palette, mid, Y)
+
+    # 8. Lampki na szczycie.
+    if spec.lights:
+        _paint_roof_lights(base, glow, spec, x0, Y)
+
+    anchor = ((x0 + w / 2) / total_w, ground / total_h)
+    return PropArt(
+        base=base.finish(),
+        glow=glow.finish(bloom=0.9),
+        ppm=ppm,
+        anchor=anchor,
+        width=w,
+        height=wall_h + roof_h,
+        chimney_dx=chim_dx,
+        chimney_top=chim_top,
+        roof_top=wall_h + roof_h,
+    )
+
+
+def _paint_windows(base: Painter, glow: Painter, spec: HouseSpec, palette: NightPalette, x0: float, w: float, Y: YFunc) -> None:
+    """Okna w jednym lub dwóch rzędach, z choinkami w części z nich i okienkiem na strychu."""
+    wall_h, roof_h, mid = spec.wall_h, spec.roof_h, x0 + w / 2
+    snow = palette.snow
     frame = shade(snow, 0.82)
     win_w, win_h = 0.95, 1.15
     row_ys = [wall_h * 0.58] if spec.rows == 1 else [wall_h * 0.33, wall_h * 0.74]
-    door_x = mid
     for r, cy in enumerate(row_ys):
         for c in range(spec.cols):
             cx = x0 + w * (c + 0.5) / spec.cols
-            if r == 0 and abs(cx - door_x) < 1.0:
+            if r == 0 and abs(cx - mid) < 1.0:
                 continue
             wx, wy = cx - win_w / 2, Y(cy) - win_h / 2
             base.rect(frame, wx - 0.1, wy - 0.1, win_w + 0.2, win_h + 0.2, radius=0.06)
@@ -138,7 +174,9 @@ def paint_house(spec: HouseSpec, side: int, palette: NightPalette, ppm: float = 
         base.circle(palette.window_glass, mid, ay, 0.38)
         glow.circle(mix(palette.window_warm, (255, 255, 255), 0.15), mid, ay, 0.34)
 
-    # 6. Drzwi z wieńcem.
+
+def _paint_door(base: Painter, glow: Painter, spec: HouseSpec, palette: NightPalette, door_x: float, Y: YFunc) -> None:
+    """Drzwi na środku fasady, z wieńcem i ciepłym światłem na progu."""
     base.rect((64, 40, 44), door_x - 0.55, Y(2.0), 1.1, 2.0, radius=0.25)
     base.rect((44, 26, 32), door_x - 0.42, Y(1.85), 0.84, 1.85, radius=0.2)
     if spec.wreath:
@@ -148,12 +186,10 @@ def paint_house(spec: HouseSpec, side: int, palette: NightPalette, ppm: float = 
     glow.circle((140, 80, 30), door_x, Y(0.1), 0.6)
     glow.ellipse(shade(palette.window_warm, 0.24), door_x - 1.3, Y(0) - 0.3, 2.6, 0.8)
 
-    # 7. Zaspy przy ścianie.
-    for i in range(9):
-        t = i / 8
-        base.ellipse(snow, x0 - 0.6 + (w + 1.2) * t - 0.6, Y(0.35), 1.3, 0.75)
 
-    # 8. Komin na połaci od strony widocznego boku.
+def _paint_chimney(base: Painter, spec: HouseSpec, side: int, palette: NightPalette, mid: float, Y: YFunc) -> tuple[float, float]:
+    """Komin na połaci dachu. Zwraca przesunięcie komina od środka domu i wysokość jego wylotu [m]."""
+    w, wall_h, roof_h, wall, snow = spec.width, spec.wall_h, spec.roof_h, spec.wall, palette.snow
     chim_dx = side * w * 0.26 if side else w * 0.26
     cx = mid + chim_dx
     roof_y = wall_h + roof_h * (1 - abs(chim_dx) / (w / 2))
@@ -164,30 +200,20 @@ def paint_house(spec: HouseSpec, side: int, palette: NightPalette, ppm: float = 
     base.rect(shade(brick, 0.7), cx + (cw / 2 - 0.22 if side >= 0 else -cw / 2), Y(chim_top), 0.22, chim_top - roof_y + 0.4)
     base.ellipse(snow, cx - cw / 2 - 0.15, Y(chim_top) - 0.22, cw + 0.3, 0.5)
     base.ellipse((24, 16, 22), cx - cw / 2 + 0.12, Y(chim_top) - 0.12, cw - 0.24, 0.24)
+    return chim_dx, chim_top
 
-    # 9. Lampki na szczycie.
-    if spec.lights:
-        n = 13
-        for i in range(n):
-            t = i / (n - 1)
-            px = x0 - 0.25 + (w + 0.5) * t
-            py = Y(wall_h) + 0.25 - (roof_h + 0.05) * (1 - abs(t - 0.5) * 2)
-            col = LIGHT_COLORS[i % len(LIGHT_COLORS)]
-            base.circle(shade(col, 0.55), px, py, 0.1)
-            glow.circle(col, px, py, 0.13)
 
-    anchor = ((x0 + w / 2) / total_w, ground / total_h)
-    return PropArt(
-        base=base.finish(),
-        glow=glow.finish(bloom=0.9),
-        ppm=ppm,
-        anchor=anchor,
-        width=w,
-        height=wall_h + roof_h,
-        chimney_dx=chim_dx,
-        chimney_top=chim_top,
-        roof_top=wall_h + roof_h,
-    )
+def _paint_roof_lights(base: Painter, glow: Painter, spec: HouseSpec, x0: float, Y: YFunc) -> None:
+    """Kolorowe lampki wzdłuż krawędzi szczytu."""
+    w, wall_h, roof_h = spec.width, spec.wall_h, spec.roof_h
+    n = 13
+    for i in range(n):
+        t = i / (n - 1)
+        px = x0 - 0.25 + (w + 0.5) * t
+        py = Y(wall_h) + 0.25 - (roof_h + 0.05) * (1 - abs(t - 0.5) * 2)
+        col = LIGHT_COLORS[i % len(LIGHT_COLORS)]
+        base.circle(shade(col, 0.55), px, py, 0.1)
+        glow.circle(col, px, py, 0.13)
 
 
 def paint_tree(rng: random.Random, palette: NightPalette, lights: bool, ppm: float = BASE_PPM * 0.8) -> PropArt:
