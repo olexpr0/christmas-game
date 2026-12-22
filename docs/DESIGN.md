@@ -1,34 +1,43 @@
-# Nocny lot: kierunek wizualny
+# Visual design
 
-## Temat
-Wigilia widziana z sań: nocne, uśpione światy, ciepłe okna i pierwsza gwiazdka,
-od której w polskiej tradycji zaczyna się kolacja wigilijna. Gwiazdka jest motywem
-przewodnim: waluta w grze, kursor w menu i najjaśniejszy punkt na niebie w każdej nocy.
+## Theme
 
-## Kolor (tokeny w `nocny_lot/config.py`)
-| Token | Hex | Rola |
-|---|---|---|
-| Atrament nocy | `#0E1430` | tło paneli, cienie UI |
-| Granat zmierzchu | `#1F2A5C` | powierzchnie drugiego planu |
-| Księżycowy śnieg | `#E8EEFF` | tekst, śnieg |
-| Złoto gwiazdki | `#FFC94A` | akcent: cele, gwiazdki, zaznaczenie |
-| Czerwień wycinanki | `#E8364F` | zagrożenie, serca, Krampus |
-| Zieleń jodły | `#2FBF8F` | sukces, zorza |
+Christmas Eve seen from a sleigh: sleeping worlds at night, warm windows and the first star.
+In Polish tradition the Christmas Eve supper begins when that star appears, so the star is the leading motif
+of the game. It is the currency, the menu cursor and the brightest point in the sky on every night.
 
-Każda noc ma własną paletę nieba i mgły (`art/palette.py`), a UI zostaje stałe.
+## Color
 
-## Typografia
-- **Bahnschrift** (DIN): liczby, tytuły, HUD. Techniczna i szybka, dobrze się czyta w ruchu.
-- **Segoe UI**: opisy i podpowiedzi.
-- Zdania pisane normalnie (sentence case), bez etykiet wersalikami.
+The tokens live in `night_flight/config.py`.
 
-## Układ
-- Menu wyrównane do lewej, w dolnej części ekranu. Za nim widać prawdziwy lot (silnik gry w trybie demo).
-- HUD w czterech narożnikach, środek ekranu zostaje dla celownika i kominów.
-- Mapa nocy pokazana jako trasa lotu, z węzłami w formie rozet inspirowanych łowickimi wycinankami.
+| Token | Name | Hex | Role |
+|---|---|---|---|
+| `INK` | Night ink | `#0E1430` | Panel backgrounds, UI shadows |
+| `DUSK` | Dusk navy | `#1F2A5C` | Secondary surfaces |
+| `SNOW` | Moonlit snow | `#E8EEFF` | Text, snow |
+| `STAR_GOLD` | Star gold | `#FFC94A` | Accent: targets, stars, selection |
+| `CUTOUT_RED` | Cutout red | `#E8364F` | Danger, hearts, Krampus |
+| `FIR_GREEN` | Fir green | `#2FBF8F` | Success, aurora |
 
-## Zasady
-1. Odwagę wydajemy w jednym miejscu: noc, światło i gwiazdka. UI ma być ciche, czyli półprzezroczysty atrament i cienkie krawędzie.
-2. Ruch odpowiada na akcję gracza: gwiazdka płynie do wybranej opcji, combo podskakuje, prezent rozbłyska w kominie.
-3. Jedna zaplanowana sekwencja wejścia, na ekranie tytułowym.
-4. Czytelność zagrożeń jest ważniejsza od ozdób: czerwień oznacza tylko niebezpieczeństwo.
+Every night has its own sky and fog palette (`night_flight/art/palette.py`). The UI stays the same throughout.
+
+## Typography
+
+- **Bahnschrift** (DIN) for numbers, titles and the HUD. It is technical, quick to read and holds up in motion.
+- **Segoe UI** for descriptions and hints.
+- Text is written in sentence case, with no all-caps labels.
+
+If a font is missing, `night_flight/core/fonts.py` falls back to Arial and then to the pygame default.
+
+## Layout
+
+- Menus are left-aligned in the lower part of the screen, over a real flight (the engine running in demo mode).
+- The HUD sits in the four corners. The center stays clear for the crosshair and the chimneys.
+- The night map is a flight route. Its nodes are rosettes inspired by the paper cutouts of Łowicz, a Polish folk art.
+
+## Principles
+
+1. Be bold in one place: the night, its light and the star. The UI stays quiet, with translucent ink and thin borders.
+2. Motion answers the player: the star glides to the selected item, the combo bounces, a gift flares up in the chimney.
+3. There is one planned entrance sequence, on the title screen.
+4. Readable hazards matter more than decoration. During flight, red signals danger or damage.
