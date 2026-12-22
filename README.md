@@ -4,6 +4,7 @@
 
 **A 2.5D Christmas game in pure Python. Every sprite and every note is generated in code.**
 
+[![CI](https://github.com/olexpr0/christmas-game/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/olexpr0/christmas-game/actions/workflows/ci.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![pygame-ce 2.5.8](https://img.shields.io/badge/pygame--ce-2.5.8-2FBF8F)](https://pyga.me/)
 [![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-D7FF64)](https://docs.astral.sh/ruff/)
