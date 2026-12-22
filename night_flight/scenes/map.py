@@ -195,7 +195,7 @@ class MapScene(Scene):
         fonts.draw(surface, night.tagline, 19, MUTED, (x + 2, y + 54), role="body", shadow=False)
         locked = self.index >= save.unlocked
         facts = [
-            ("Goal", f"{night.target} gifts"),
+            ("Goal", "defeat Krampus" if night.boss else f"{night.target} gifts"),
             ("Distance", f"{night.length / 1000:.1f} km"),
             ("Watch out for", ", ".join(night.hazards)),
             ("Best score", _format_score(save.best_scores[self.index]) if save.best_scores[self.index] else "none"),
