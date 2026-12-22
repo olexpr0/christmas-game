@@ -1,84 +1,150 @@
-# Nocny lot
+<div align="center">
 
-Świąteczna gra 2.5D w Pythonie. Lecisz saniami nad uśpionymi miastami w Wigilię,
-celujesz prezentami w kominy domów, które czekają, omijasz wieże, drony i pioruny,
-a w ostatniej nocy gonisz Krampusa.
+# Night Flight
 
-## Uruchomienie
+**A 2.5D Christmas game in pure Python. Every sprite and every note is generated in code.**
+
+[![CI](https://github.com/olexpr0/christmas-game/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/olexpr0/christmas-game/actions/workflows/ci.yml)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![pygame-ce 2.5.8](https://img.shields.io/badge/pygame--ce-2.5.8-2FBF8F)](https://pyga.me/)
+[![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-D7FF64)](https://docs.astral.sh/ruff/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-FFC94A)](LICENSE)
+
+<img src="docs/images/title.png" alt="Title screen: Santa's sleigh above a snowy village at night" width="800">
+
+[Quick start](#quick-start) · [Controls](#controls) · [How to play](#how-to-play) · [How it works](#how-it-works) · [Contributing](#contributing)
+
+</div>
+
+It is Christmas Eve and the towns below are asleep. Fly the sleigh, drop gifts down the chimneys
+that are still waiting, dodge towers, drones and lightning, and on the last night hunt down Krampus
+before he turns the gifts into coal.
+
+## Features
+
+- **Six nights and an endless mode.** Each night has its own palette, hazards and difficulty curve.
+- **No asset files.** Houses, characters and skies are drawn by code; music and sound effects are synthesized with numpy.
+- **Forgiving aim.** The crosshair locks onto nearby chimneys, and a throw pressed a moment too early waits for the lock.
+- **Score streaks.** Hits without a miss raise the multiplier up to ×5.
+- **Elf workshop.** Spend the stars you collect on six upgrades with four levels each.
+- **A boss fight.** Krampus has three attack phases and calls in drones.
+- **Chase and first-person views**, switchable in flight.
+
+| | |
+|:---:|:---:|
+| <img src="docs/images/metropolis.png" alt="Neon metropolis with skyscrapers" width="400"><br>Night 4: Neon metropolis | <img src="docs/images/aurora.png" alt="Snowy town under the aurora" width="400"><br>Night 5: Under the aurora |
+| <img src="docs/images/krampus.png" alt="Krampus fight under a red moon" width="400"><br>Night 6: Krampus chase | <img src="docs/images/workshop.png" alt="Elf workshop with sleigh upgrades" width="400"><br>Elf workshop |
+
+## Quick start
+
+You need [Python](https://www.python.org/downloads/) 3.12 or newer.
 
 ```bash
-py -3.14 -m pip install -r requirements.txt
-py -3.14 main.py
+git clone https://github.com/olexpr0/christmas-game.git
+cd christmas-game
+python -m pip install -r requirements.txt
+python main.py
 ```
 
-Działa też na Pythonie 3.12 i 3.13. Grafika i dźwięk powstają w kodzie, więc gra nie potrzebuje
-żadnych plików z zasobami. Przy pierwszym uruchomieniu muzyka generuje się ok. 3 s,
-potem wczytuje się z pamięci podręcznej w `%APPDATA%\NocnyLot\audio_cache`.
+The first launch takes a few seconds longer because the game renders its soundtrack. The result is cached for later launches.
 
-## Sterowanie
+> [!NOTE]
+> The game is developed and tested on Windows. The code has no hard dependency on it, but Linux and macOS
+> are untested. Reports and fixes are welcome.
 
-| Akcja | Klawiatura | Mysz |
+## Controls
+
+The whole game works with the keyboard alone. The mouse gives you more precise aim.
+
+| Action | Keyboard | Mouse |
 |---|---|---|
-| Lot | W A S D albo strzałki | |
-| Rzut prezentem | Spacja | lewy przycisk (w punkt pod kursorem) |
-| Śnieżka | F | prawy przycisk (w kierunku kursora) |
-| Przyspieszenie | Shift | |
-| Widok z pierwszej osoby / zza sań | V | |
-| Pauza | Esc | |
-| Pełny ekran | F11 | |
+| Fly | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys | |
+| Throw a gift | <kbd>Space</kbd> | Left button, at the cursor |
+| Throw a snowball | <kbd>F</kbd> | Right button, towards the cursor |
+| Boost | <kbd>Shift</kbd> | |
+| Switch view | <kbd>V</kbd> | |
+| Pause | <kbd>Esc</kbd> | |
+| Full screen | <kbd>F11</kbd> | |
 
-## Rozgrywka
+## How to play
 
-- **6 nocy** z własnymi paletami, zagrożeniami i rosnącą trudnością, plus tryb **Bez końca**.
-- **Namierzanie**: celownik sam łapie pobliski czekający komin (złote klamry), a prezent leci prosto do niego.
-  Wciśnięcie chwilę za wcześnie czeka na namierzenie, mysz łapie komin kliknięciem w jego okolicę,
-  strzałka wskazuje najbliższy dom. Celny rzut bez poprawek daje bonus „Idealnie!”.
-- **Seria**: trafienia bez pudła podnoszą mnożnik punktów aż do ×5.
-- **Warsztat elfów**: gwiazdki z lotu kupują ulepszenia (serca, worek, renifery, naprowadzanie, magnes, śnieżki).
-- **Ocena**: 1–3 gwiazdki za noc. Zapis gry trafia do `%APPDATA%\NocnyLot\save.json`.
+1. **Find a waiting house.** A shaft of golden light marks its chimney, and an arrow points to the nearest one.
+2. **Line up.** When golden brackets close around the chimney, the throw is sure to hit.
+3. **Throw.** A throw that was accurate before the assist kicked in earns a "Perfect!" bonus.
+4. **Reach dawn.** Deliver the required number of gifts before the night ends. On night 6 you have to defeat Krampus instead.
 
-## Technologia
+Along the way:
 
-- **pygame-ce** w trybie `SCALED`: klatka jest liczona w 1280×720, a renderer SDL rysuje ją przez
-  **Direct3D 11** (`SDL_RENDER_DRIVER=direct3d11`) i skaluje do okna lub pełnego ekranu.
-- **Pseudo-3D (2.5D)**: płaskie sprite'y rzutowane perspektywą (kamera otworkowa), z mgłą wtopioną
-  w zapamiętane skale. Nie ma tu modeli 3D.
-- **numpy**: poświaty, zorza, synteza muzyki i efektów.
+| Pickup or hazard | What it does |
+|---|---|
+| Star | Points, and currency for the elf workshop |
+| Red sack | Six more gifts |
+| Gingerbread heart | Restores one heart |
+| Tower, drone, crow, lightning, coal | Costs one heart and resets your streak |
 
-## Struktura
+Snowballs take down drones, crows and coal, and they are the only way to hurt Krampus.
+
+**Rating.** Completing a night earns one star. Delivering 130% of the goal earns two, and 160% with at most one
+crash earns three. On the Krampus night you get two stars for at most two crashes, and three for a clean flight
+that also meets the delivery goal.
+
+## Save data
+
+Progress, settings and the audio cache are stored in one folder:
+
+| System | Location |
+|---|---|
+| Windows | `%APPDATA%\NightFlight` |
+| Other | `~/NightFlight` |
+
+Delete `save.json` to start over, or `audio_cache` to render the audio again. The game does not connect to the network.
+
+## How it works
+
+The game computes each 1280×720 frame on the CPU with [pygame-ce](https://pyga.me/), and SDL scales it to the
+window on the GPU (Direct3D 11 on Windows). There are no 3D models: flat sprites are projected with a
+pinhole camera, faded into fog and drawn from back to front.
 
 ```
-nocny_lot/
-  app.py          okno, ładowanie, pętla gry
-  config.py       stałe: ekran, kamera, fizyka, tokeny designu
-  core/           kamera, wejście, sprite'y z cache skal, cząsteczki, czcionki, sceny, zapis
-  art/            proceduralna grafika: domy, wieże, postacie, przedmioty, niebo i ziemia
-  audio/          syntezator, kompozycje (kolędy z domeny publicznej), zarządca dźwięku
-  world/          definicje nocy, obiekty, generator trasy, pogoda, logika świata, rysowanie sceny
-  gameplay/       sanie, balistyka rzutu, wynik i combo, ulepszenia
-  ui/             widżety (panele, menu, toast), HUD
-  scenes/         tytuł, mapa nocy, lot, wyniki, warsztat, ustawienia, sterowanie
-docs/DESIGN.md    kierunek wizualny i tokeny
-tests/            testy logiki gry (bez okna)
+main.py             entry point
+night_flight/
+  app.py            window, loading, main loop
+  config.py         constants: screen, camera, physics, design tokens
+  core/             camera, input, sprite cache, particles, fonts, scenes, saves
+  art/              procedural graphics: houses, towers, characters, items, sky
+  audio/            synthesizer, compositions, playback
+  world/            nights, entities, route generator, weather, world logic, renderer
+  gameplay/         sleigh, throw ballistics, score, upgrades
+  ui/               widgets and HUD
+  scenes/           title, map, flight, results, workshop, settings, controls
+tests/              game logic tests (no window needed)
 ```
 
-## Rozwój
+Read more:
+
+- [Architecture](docs/ARCHITECTURE.md): layers, the life of a frame, rendering, and how to add a night, an upgrade or a sound
+- [Visual design](docs/DESIGN.md): colors, typography and layout rules
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup, checks and conventions.
 
 ```bash
-py -3.14 -m pip install -e ".[dev]"
-py -3.14 -m pytest -q
-py -3.14 -m ruff check .
+python -m pip install -e ".[dev]"
+python -m pytest -q
+python -m ruff check .
 ```
 
-Zależności i konfiguracja narzędzi są w `pyproject.toml`. Sekretów (kluczy, tokenów) gra nie używa;
-pliki `.env` są w `.gitignore`, żeby przypadkiem nie trafiły do repozytorium.
+## Credits
 
-Wydajność: klatka jest liczona na CPU, więc najdroższe jest skalowanie i blit sprite'ów.
-Skale są zapamiętywane (`core/sprites.py`), puste brzegi sprite'ów obcinane przy wczytaniu,
-a poświaty mają limit pamięci (`core/glow.py`). Licznik FPS włączysz w Ustawieniach.
+The melodies are in the public domain; the arrangements are original and generated in code.
 
-## Muzyka
+- "Silent Night" by Franz Xaver Gruber
+- "Shchedryk" ("Carol of the Bells") by Mykola Leontovych
+- "Jingle Bells" by James Lord Pierpont
 
-Melodie pochodzą z utworów w domenie publicznej: „Cicha noc” (F. X. Gruber),
-„Szczedryk / Carol of the Bells” (M. Leontowycz) i „Jingle Bells” (J. L. Pierpont).
-Aranżacje są generowane w kodzie.
+Built with [pygame-ce](https://github.com/pygame-community/pygame-ce) and [NumPy](https://numpy.org/).
+
+## License
+
+Released under the [MIT License](LICENSE).

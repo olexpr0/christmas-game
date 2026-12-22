@@ -1,13 +1,9 @@
-# Metadane projektu i konfiguracja narzędzi.
-# pyproject.toml: https://packaging.python.org/en/latest/guides/writing-pyproject-toml/
-# Ustawienia ruff: https://docs.astral.sh/ruff/settings/
-# Ustawienia pytest: https://docs.pytest.org/en/stable/reference/customize.html#pyproject-toml
-
 [project]
-name = "nocny-lot"
+name = "night-flight"
 version = "1.0.0"
-description = "Świąteczna gra 2.5D w Pythonie: rozwoź prezenty saniami nad uśpionymi miastami."
+description = "A 2.5D Christmas game in Python: deliver gifts by sleigh over sleeping towns."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "pygame-ce==2.5.8",
@@ -17,13 +13,17 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
 
+[project.urls]
+Repository = "https://github.com/olexpr0/christmas-game"
+Issues = "https://github.com/olexpr0/christmas-game/issues"
+
 [tool.ruff]
 line-length = 160
 target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
-ignore = ["RUF001"]  # polskie typografie (×, „”) w napisach są celowe
+ignore = ["RUF001"]  # the × sign in UI strings is intentional
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
