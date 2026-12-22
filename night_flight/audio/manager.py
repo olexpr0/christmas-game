@@ -5,6 +5,8 @@ so later launches start right away.
 """
 from __future__ import annotations
 
+import io
+import os
 import wave
 from collections.abc import Callable
 
@@ -52,19 +54,22 @@ class AudioManager:
                 return pygame.mixer.Sound(str(path))
             except pygame.error:
                 pass
-        samples = fn().render()
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as wav:
+            wav.setnchannels(2)
+            wav.setsampwidth(2)
+            wav.setframerate(synth.SR)
+            wav.writeframes(fn().render().tobytes())
+        data = buffer.getvalue()
         try:
             AUDIO_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-            with wave.open(str(path), "wb") as wav:
-                wav.setnchannels(2)
-                wav.setsampwidth(2)
-                wav.setframerate(synth.SR)
-                wav.writeframes(samples.tobytes())
+            tmp = path.with_suffix(".tmp")
+            tmp.write_bytes(data)
+            os.replace(tmp, path)  # atomic, so an interrupted launch cannot leave a cut-off sound in the cache
         except OSError:
             pass
-        channels = pygame.mixer.get_init()[2]
-        data = samples if channels == 2 else samples.mean(axis=1).astype(samples.dtype)
-        return pygame.sndarray.make_sound(data.copy(order="C"))
+        # Loaded as a WAV file so that the mixer converts it to the speaker layout (mono, stereo, 5.1 and so on).
+        return pygame.mixer.Sound(io.BytesIO(data))
 
     # --- playback -------------------------------------------------------------
     def play(self, name: str, volume: float = 1.0, pan: float = 0.0) -> None:
