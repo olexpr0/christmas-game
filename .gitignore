@@ -7,15 +7,15 @@ dist/
 build/
 *.egg-info/
 
-# Narzędzia
+# Tools
 .pytest_cache/
 .ruff_cache/
 
-# Lokalne pliki, które nie mogą trafić do repozytorium (sekrety, ustawienia edytora)
+# Local files that must stay out of the repository (secrets, editor settings)
 .env
 .env.*
 .vscode/
 .idea/
 
-# Wygenerowane dźwięki (gra liczy je sama przy starcie)
+# Rendered audio (the game generates it on first launch)
 *.wav

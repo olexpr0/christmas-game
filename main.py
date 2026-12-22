@@ -1,5 +1,5 @@
-"""Punkt startowy gry "Nocny lot". Uruchom: python main.py"""
-from nocny_lot.app import App
+"""Entry point of Night Flight. Run with: python main.py"""
+from night_flight.app import App
 
 
 def main() -> None:

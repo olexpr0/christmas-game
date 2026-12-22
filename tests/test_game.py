@@ -1,8 +1,4 @@
-"""Testy logiki gry (bez okna: SDL w trybie dummy). Uruchom: py -m pytest -q
-
-pytest: https://docs.pytest.org/en/stable/
-SDL_VIDEODRIVER=dummy (okno bez ekranu): https://wiki.libsdl.org/SDL2/FAQUsingSDL
-"""
+"""Game logic tests (no window: SDL runs in dummy mode). Run with: python -m pytest -q"""
 from __future__ import annotations
 
 import math
@@ -14,17 +10,17 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 import pytest
 
-from nocny_lot.config import CHIMNEY_RADIUS, GRAVITY, THROW_UP
-from nocny_lot.gameplay import throwing
-from nocny_lot.gameplay.session import Session
-from nocny_lot.gameplay.upgrades import UPGRADES, stats_for
+from night_flight.config import CHIMNEY_RADIUS, GRAVITY, THROW_UP
+from night_flight.gameplay import throwing
+from night_flight.gameplay.session import Session
+from night_flight.gameplay.upgrades import UPGRADES, stats_for
 
 
 @pytest.fixture(scope="module")
 def art():
     pygame.init()
     pygame.display.set_mode((1280, 720))
-    from nocny_lot.art.library import ArtLibrary
+    from night_flight.art.library import ArtLibrary
 
     return ArtLibrary()
 
@@ -69,14 +65,14 @@ def test_upgrades_increase_stats():
 
 
 def test_generator_always_leaves_a_gap(art):
-    from nocny_lot.world.generator import MIN_TOWER_GAP, TOWER_Z_WINDOW
-    from nocny_lot.world.nights import NIGHTS
-    from nocny_lot.world.world import World
+    from night_flight.world.generator import MIN_TOWER_GAP, TOWER_Z_WINDOW
+    from night_flight.world.nights import NIGHTS
+    from night_flight.world.world import World
 
     world = World(art, NIGHTS[3], stats_for({}), seed=11)
     world.generator.fill(world, 3000)
     towers = world.towers
-    assert towers, "metropolia powinna mieć drapacze chmur"
+    assert towers, "the metropolis should have skyscrapers"
     for i, a in enumerate(towers):
         for b in towers[i + 1 :]:
             if abs(a.z - b.z) < TOWER_Z_WINDOW:
@@ -85,14 +81,14 @@ def test_generator_always_leaves_a_gap(art):
 
 
 def test_assisted_throw_delivers(art):
-    from nocny_lot.world.entities import House
-    from nocny_lot.world.nights import NIGHTS
-    from nocny_lot.world.world import Controls, World
+    from night_flight.world.entities import House
+    from night_flight.world.nights import NIGHTS
+    from night_flight.world.world import Controls, World
 
     world = World(art, NIGHTS[0], stats_for({}), seed=5)
     p = world.player
     info = world.art.houses[0][1]
-    # Dom ustawiony dokładnie tam, gdzie spadnie prezent rzucony z klawiatury.
+    # A house placed exactly where a gift thrown from the keyboard will land.
     origin = (p.x, p.y - 0.3, p.z + 1.0)
     x, z, _ = throwing.predict(origin, throwing.keyboard_velocity(p.vx, p.speed), info.chimney_top)
     house = House(x - info.chimney_dx + CHIMNEY_RADIUS * 0.3, z, 0, 1, info, True, 0.0)
@@ -105,10 +101,10 @@ def test_assisted_throw_delivers(art):
 
 
 def test_skyscraper_blocks_throw(art):
-    """Komina za wieżowcem nie da się namierzyć, a prezent rozbija się o ścianę."""
-    from nocny_lot.world.entities import House, Tower
-    from nocny_lot.world.nights import NIGHTS
-    from nocny_lot.world.world import Controls, World
+    """A chimney behind a skyscraper cannot be locked and the gift smashes against the wall."""
+    from night_flight.world.entities import House, Tower
+    from night_flight.world.nights import NIGHTS
+    from night_flight.world.world import Controls, World
 
     world = World(art, NIGHTS[3], stats_for({}), seed=5)
     p = world.player
@@ -127,9 +123,9 @@ def test_skyscraper_blocks_throw(art):
 
 
 def test_locked_throws_never_miss(art):
-    """Gracz, który rzuca tylko przy złotych klamrach (nawet "klepiąc" Spację), nie pudłuje."""
-    from nocny_lot.world.nights import NIGHTS
-    from nocny_lot.world.world import Controls, World
+    """A player who throws only when the golden brackets are visible (even mashing Space) never misses."""
+    from night_flight.world.nights import NIGHTS
+    from night_flight.world.world import Controls, World
 
     world = World(art, NIGHTS[1], stats_for({}), seed=9)
     world.player.hearts = 99
@@ -144,11 +140,11 @@ def test_locked_throws_never_miss(art):
 
 
 def test_sprite_crop_keeps_anchor(art):
-    """Obcięte przezroczyste brzegi nie mogą przesunąć sprite'a na ekranie."""
-    from nocny_lot.core.sprites import SpriteBank
+    """Cropping transparent margins must not move the sprite on the screen."""
+    from night_flight.core.sprites import SpriteBank
 
     surf = pygame.Surface((20, 10), pygame.SRCALPHA)
-    surf.fill((255, 0, 0, 255), (5, 2, 5, 8))  # treść tylko w środku, zaczepienie w środku dolnej krawędzi
+    surf.fill((255, 0, 0, 255), (5, 2, 5, 8))  # content only in the middle, anchored at the center of the bottom edge
     bank = SpriteBank()
     bank.add("box", surf, ppm=56.0)
     assert bank.base("box").surface.get_size() == (5, 8)
@@ -157,8 +153,8 @@ def test_sprite_crop_keeps_anchor(art):
 
 
 def test_world_smoke_all_nights(art):
-    from nocny_lot.world.nights import ENDLESS, NIGHTS
-    from nocny_lot.world.world import Controls, World
+    from night_flight.world.nights import ENDLESS, NIGHTS
+    from night_flight.world.world import Controls, World
 
     surface = pygame.Surface((1280, 720))
     for night in (*NIGHTS, ENDLESS):
