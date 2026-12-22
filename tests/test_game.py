@@ -166,3 +166,70 @@ def test_world_smoke_all_nights(art):
         world.update(1 / 60, Controls())
         world.draw(surface)
         assert world.player.z > 100
+
+
+@pytest.mark.parametrize("text", [
+    "[]",
+    "null",
+    '{"ratings": 5}',
+    '{"ratings": ["a"]}',
+    '{"stars": "x"}',
+    '{"stars": NaN}',
+    '{"upgrades": []}',
+    '{"settings": {"music_volume": "loud"}}',
+])
+def test_malformed_save_falls_back_to_defaults(tmp_path, monkeypatch, text):
+    from night_flight.core import save
+
+    monkeypatch.setattr(save, "SAVE_FILE", tmp_path / "save.json")
+    save.SAVE_FILE.write_text(text, encoding="utf-8")
+    assert save.SaveData.load() == save.SaveData()
+
+
+def test_one_bad_value_does_not_lose_the_rest_of_the_save(tmp_path, monkeypatch):
+    from night_flight.core import save
+
+    monkeypatch.setattr(save, "SAVE_FILE", tmp_path / "save.json")
+    save.SAVE_FILE.write_text(
+        '{"stars": 12, "unlocked": 3, "ratings": "bad", "upgrades": {"sack": 2}, "settings": {"sfx_volume": 1, "fullscreen": "yes"}}',
+        encoding="utf-8",
+    )
+    data = save.SaveData.load()
+    assert (data.stars, data.unlocked, data.upgrades) == (12, 3, {"sack": 2})
+    assert data.ratings == [0] * save.NIGHT_COUNT
+    assert (data.settings.sfx_volume, data.settings.fullscreen) == (1, False)
+
+
+@pytest.mark.parametrize("channels", [1, 2, 6])
+def test_first_launch_renders_audio_for_any_speaker_layout(tmp_path, monkeypatch, channels):
+    from night_flight.audio import compositions, manager
+
+    monkeypatch.setattr(manager, "AUDIO_CACHE_DIR", tmp_path)
+    pygame.mixer.quit()
+    pygame.mixer.init(44100, -16, channels)
+    try:
+        audio = manager.AudioManager(1.0, 1.0)
+        rendered = audio._load_or_render("star", compositions.SFX["star"])
+        cached = audio._load_or_render("star", compositions.SFX["star"])
+        assert rendered.get_length() > 0
+        assert rendered.get_raw() == cached.get_raw()
+    finally:
+        pygame.mixer.quit()
+
+
+def test_interrupted_cache_write_leaves_no_damaged_sound(tmp_path, monkeypatch):
+    from night_flight.audio import compositions, manager
+
+    def interrupted(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(manager, "AUDIO_CACHE_DIR", tmp_path)
+    monkeypatch.setattr(os, "replace", interrupted)
+    pygame.mixer.quit()
+    pygame.mixer.init(44100, -16, 2)
+    try:
+        sound = manager.AudioManager(1.0, 1.0)._load_or_render("star", compositions.SFX["star"])
+        assert sound.get_length() > 0
+        assert not list(tmp_path.glob("*.wav"))
+    finally:
+        pygame.mixer.quit()

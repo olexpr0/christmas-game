@@ -112,8 +112,8 @@ music and effects. `AudioManager` renders everything on the first launch and sto
 ## Saving
 
 `core/save.py` keeps progress and settings in `save.json`. It writes a temporary file first and then replaces the
-old one, so a crash cannot leave a damaged save. Unknown keys are ignored and missing ones get default values,
-which keeps saves from other versions loadable.
+old one, so a crash cannot leave a damaged save. Unknown keys are ignored, and missing or malformed values
+get defaults, which keeps saves from other versions loadable.
 
 ## Recipes
 

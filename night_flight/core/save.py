@@ -5,6 +5,7 @@ Writes are atomic: a temporary file followed by os.replace, so a crash while sav
 from __future__ import annotations
 
 import json
+import math
 import os
 from dataclasses import asdict, dataclass, field, fields
 
@@ -21,6 +22,29 @@ class Settings:
     screen_shake: bool = True
     show_fps: bool = False
     first_person: bool = False
+
+
+def _same_kind(value: object, default: object) -> bool:
+    """Whether a value read from JSON can replace the default one. Lists and dicts hold only numbers."""
+    if isinstance(default, bool):
+        return isinstance(value, bool)
+    if isinstance(default, list):
+        return isinstance(value, list) and all(_same_kind(v, 0) for v in value)
+    if isinstance(default, dict):
+        return isinstance(value, dict) and all(_same_kind(v, 0) for v in value.values())
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < math.inf  # rejects NaN too
+
+
+def _fill(target: SaveData | Settings, raw: object) -> None:
+    """Copies the usable values from raw JSON; unknown keys and values of the wrong type are skipped."""
+    if not isinstance(raw, dict):
+        return
+    for f in fields(target):
+        current, value = getattr(target, f.name), raw.get(f.name)
+        if isinstance(current, Settings):
+            _fill(current, value)
+        elif _same_kind(value, current):
+            setattr(target, f.name, value)
 
 
 @dataclass
@@ -43,13 +67,7 @@ class SaveData:
         except (OSError, ValueError):
             return cls()
         data = cls()
-        known = {f.name for f in fields(cls)}
-        for key, value in raw.items():
-            if key == "settings" and isinstance(value, dict):
-                setting_names = {f.name for f in fields(Settings)}
-                data.settings = Settings(**{k: v for k, v in value.items() if k in setting_names})
-            elif key in known:
-                setattr(data, key, value)
+        _fill(data, raw)
         data._normalize()
         return data
 
@@ -70,7 +88,7 @@ class SaveData:
 
     # --- progress --------------------------------------------------------------
     def upgrade_level(self, upgrade_id: str) -> int:
-        return int(self.upgrades.get(upgrade_id, 0))
+        return max(0, int(self.upgrades.get(upgrade_id, 0)))
 
     def record_night(self, index: int, score: int, rating: int, won: bool) -> bool:
         """Records the result of a night. Returns True if it is a new high score."""
